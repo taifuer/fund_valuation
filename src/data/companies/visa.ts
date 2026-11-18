@@ -74,7 +74,8 @@ export default defineCompany({
       "FY2026",
       "2026-09-30",
       45903,
-      28110
+      28110,
+      34800
     ]
   ],
   "quarterly": [
@@ -305,8 +306,8 @@ export default defineCompany({
   ],
   "latestReport": {
     "period": "FY2026",
-    "publishedAt": "2026-10-27",
-    "sourceLabel": "Visa FY2026 财务报告",
-    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1403161/000140316126000126/q42026earningsrelease.htm"
+    "publishedAt": "2026-11-05",
+    "sourceLabel": "Visa FY2026 正式年报 · SEC 10-K",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1403161/000140316126000134/v-20260930.htm"
   }
 });

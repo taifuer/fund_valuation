@@ -417,15 +417,13 @@ describe('company fundamentals offline dataset', () => {
       .toBe(2_774_000_000);
     expect(jd.quarterly.find((point) => point.period === 'FY2025 Q4')?.operatingProfit)
       .toBe(-5_849_000_000);
-    expect(jd.quarterly[jd.quarterly.length - 1]?.period).toBe('FY2026 Q2');
+    expect(jd.quarterly.find(point => point.period === 'FY2026 Q3')?.operatingProfit).toBe(5_154_000_000);
     expect(jd.methodologyNote).toContain('JD Ecosystem');
   });
 
   it('includes NVIDIA fiscal 2027 second-quarter GAAP results', () => {
     const nvidia = companyFundamentalsDataset.companies.find((company) => company.id === 'nvidia')!;
-    const latest = nvidia.quarterly[nvidia.quarterly.length - 1]!;
-
-    expect(latest).toMatchObject({
+    expect(nvidia.quarterly.find(point => point.period === 'FY2027 Q2')).toMatchObject({
       period: 'FY2027 Q2',
       periodEnd: '2026-07-26',
       revenue: 96_221_000_000,
@@ -454,20 +452,21 @@ describe('company fundamentals offline dataset', () => {
   it('includes Cisco fiscal 2026 full-year and fourth-quarter GAAP results', () => {
     const cisco = companyFundamentalsDataset.companies.find((company) => company.id === 'cisco')!;
 
-    expect(cisco.annual[cisco.annual.length - 1]).toMatchObject({
+    expect(cisco.annual.find(point => point.period === 'FY2026')).toMatchObject({
       period: 'FY2026',
       revenue: 63_325_000_000,
       operatingProfit: 15_368_000_000,
       researchAndDevelopment: 9_563_000_000,
       employees: 82_400,
     });
-    expect(cisco.quarterly[cisco.quarterly.length - 1]).toMatchObject({
+    expect(cisco.quarterly.find(point => point.period === 'FY2026 Q4')).toMatchObject({
       period: 'FY2026 Q4',
       revenue: 17_252_000_000,
       operatingProfit: 4_264_000_000,
       researchAndDevelopment: 2_431_000_000,
     });
-    expect(cisco.latestReport?.publishedAt).toBe('2026-08-12');
+    expect(cisco.reportReferences?.find(reference => reference.period === 'FY2026 Q4')?.publishedAt)
+      .toBe('2026-08-12');
     expect(cisco.reportReferences?.find(reference => reference.period === 'FY2026')?.sourceUrl)
       .toContain('000085887726000132/csco-20260725.htm');
   });

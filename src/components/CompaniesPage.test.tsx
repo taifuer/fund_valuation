@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import CompaniesPage from './CompaniesPage';
 import { axisLabelWidth } from '../chartLayout';
+import { companies } from '../data/companies';
 
 describe('CompaniesPage', () => {
   beforeEach(() => {
@@ -338,17 +339,18 @@ describe('CompaniesPage', () => {
     expect(within(table).getByText('FY2027 Q1')).toBeInTheDocument();
     expect(within(table).queryByText('FY2019 Q1')).not.toBeInTheDocument();
 
-    const showAll = screen.getByRole('button', { name: '显示全部 33 期' });
+    const quarterCount = (id: string) => companies.find(company => company.id === id)!.quarterly.length;
+    const showAll = screen.getByRole('button', { name: `显示全部 ${quarterCount('alibaba')} 期` });
     expect(showAll).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(showAll);
-    expect(within(table).getAllByRole('row')).toHaveLength(34);
+    expect(within(table).getAllByRole('row')).toHaveLength(quarterCount('alibaba') + 1);
     expect(within(table).getByText('FY2019 Q1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '收起至最近 12 期' })).toHaveAttribute('aria-expanded', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: /百度/ }));
     const baiduTable = screen.getByRole('table', { name: '百度披露明细' });
     expect(within(baiduTable).getAllByRole('row')).toHaveLength(13);
-    expect(screen.getByRole('button', { name: '显示全部 34 期' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: `显示全部 ${quarterCount('baidu')} 期` })).toHaveAttribute('aria-expanded', 'false');
 
     const currentSummary = screen.getByText('披露明细').closest('summary');
     const currentDetails = currentSummary!.closest('details');

@@ -10,6 +10,9 @@ test('reviewed November reports display offline with correct fiscal periods and 
     ['samsung', '三星电子', 'FY2026 Q3', '2026-09-30'],
     ['toyota', '丰田汽车', 'FY2027 Q2', '2026-09-30'],
     ['novoNordisk', '诺和诺德', 'FY2026 Q3', '2026-09-30'],
+    ['tencent', '腾讯', 'FY2026 Q3', '2026-09-30'],
+    ['nvidia', '英伟达', 'FY2027 Q3', '2026-10-25'],
+    ['cisco', '思科', 'FY2027 Q1', '2026-10-24'],
   ]) {
     await page.goto(`/companies?company=${id}&period=quarterly`);
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();

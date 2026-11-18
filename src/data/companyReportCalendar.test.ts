@@ -24,8 +24,19 @@ describe('company report calendar', () => {
 
   it('keeps future events limited to explicitly confirmed announcements', () => {
     const scheduled = companyReportEvents.filter((event) => event.status === 'scheduled');
-    expect(scheduled).toEqual([]);
-    expect(scheduled.every((event) => event.sourceUrl.includes('hkexnews.hk'))).toBe(true);
+    for (const [id, period, date, host] of [
+      ['alibaba', 'FY2027 Q2', '2026-11-19', 'www.alibabagroup.com'],
+      ['pdd', 'FY2026 Q3', '2026-11-19', 'investor.pddholdings.com'],
+      ['walmart', 'FY2027 Q3', '2026-11-19', 'corporate.walmart.com'],
+      ['xiaomi', 'FY2026 Q3', '2026-11-24', 'ir.mi.com'],
+      ['meituan', 'FY2026 Q3', '2026-11-27', 'www1.hkexnews.hk'],
+    ]) {
+      const event = scheduled.find(item => item.companyId === id && item.period === period)!;
+      expect(event.publishedAt).toBe(date);
+      expect(new URL(event.sourceUrl).hostname).toBe(host);
+      const company = companyFundamentalsDataset.companies.find(item => item.id === id)!;
+      expect(company.quarterly.some(point => point.period === period)).toBe(false);
+    }
   });
 
   it('keeps prior current-year disclosures and removes duplicate report periods', () => {

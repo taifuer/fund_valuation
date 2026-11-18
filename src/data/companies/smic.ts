@@ -10,6 +10,12 @@ export default defineCompany({
   "currency": "USD",
   "sourceName": "中芯国际投资者关系",
   "sourceUrl": "https://www.smics.com/en/site/company_financialSummary",
+  "latestReport": {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-11-12",
+    "sourceLabel": "中芯国际 FY2026 Q3 业绩公告",
+    "sourceUrl": "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1112/2026111200682.pdf"
+  },
   "methodologyNote": "营业利润采用 IFRS 的 Profit from operations；研发年度序列采用后续年报列示的可比口径，不以毛利或旧季度口径替代。",
   "employeeScope": "年末在职员工",
   "employeeMarkers": [
@@ -56,7 +62,10 @@ export default defineCompany({
       "FY2022 Q1": 165.269,
       "FY2022 Q2": 187.484,
       "FY2022 Q3": 182.888,
-      "FY2022 Q4": 197.455
+      "FY2022 Q4": 197.455,
+      "FY2025 Q3": 203.147,
+      "FY2026 Q2": 208.522,
+      "FY2026 Q3": 258.378
     }
   },
   "annual": [
@@ -321,6 +330,12 @@ export default defineCompany({
       "2026-06-30",
       3005.588,
       534.179
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      3190.038,
+      710.063
     ]
   ]
 });

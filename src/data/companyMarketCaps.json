@@ -941,6 +941,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/jd/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:48.906Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 35750400000,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/jd/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:31.241Z"
     }
   ],
   "pdd": [
@@ -1346,6 +1353,14 @@
       "currency": "HKD",
       "sourceUrl": "https://stockanalysis.com/quote/hkg/0700/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:52.311Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "observationDate": "2026-09-30",
+      "value": 3877776859066,
+      "currency": "HKD",
+      "sourceUrl": "https://stockanalysis.com/quote/hkg/0700/market-cap/",
+      "retrievedAt": "2026-11-18T13:25:05.790Z"
     }
   ],
   "meituan": [
@@ -1766,6 +1781,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/bidu/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:55.900Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 28681517553,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/bidu/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:30.017Z"
     }
   ],
   "xiaomi": [
@@ -3082,6 +3104,13 @@
       "currency": "TWD",
       "sourceUrl": "https://stockanalysis.com/quote/tpe/2317/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:04.124Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 3527459254883,
+      "currency": "TWD",
+      "sourceUrl": "https://stockanalysis.com/quote/tpe/2317/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:33.337Z"
     }
   ],
   "netflix": [
@@ -5294,6 +5323,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/nvda/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:23.319Z"
+    },
+    {
+      "periodEnd": "2026-10-25",
+      "value": 5094051120000,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/nvda/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:25.479Z"
     }
   ],
   "amd": [
@@ -6557,6 +6593,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/csco/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:31.222Z"
+    },
+    {
+      "periodEnd": "2026-10-24",
+      "value": 419885501975,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/csco/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:26.394Z"
     }
   ],
   "qualcomm": [
@@ -9445,6 +9488,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/amat/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:55.408Z"
+    },
+    {
+      "periodEnd": "2026-10-25",
+      "value": 299376699397,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/amat/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:27.424Z"
     }
   ],
   "oracle": [
@@ -10306,6 +10356,13 @@
       "currency": "EUR",
       "sourceUrl": "https://stockanalysis.com/quote/etr/SIE/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:59:03.198Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 210906188728,
+      "currency": "EUR",
+      "sourceUrl": "https://stockanalysis.com/quote/etr/SIE/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-18T13:28:32.302Z"
     }
   ],
   "schneider": [

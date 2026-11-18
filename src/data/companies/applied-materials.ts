@@ -10,6 +10,18 @@ export default defineCompany({
   "currency": "USD",
   "sourceName": "Applied Materials Investor Relations",
   "sourceUrl": "https://investors.appliedmaterials.com/financial-information",
+  "latestReport": {
+    "period": "FY2026",
+    "publishedAt": "2026-11-12",
+    "sourceLabel": "Applied Materials FY2026 全年业绩",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828026073360/exhibit991q42026earningsre.htm"
+  },
+  "reportReferences": [{
+    "period": "FY2026 Q4",
+    "publishedAt": "2026-11-12",
+    "sourceLabel": "Applied Materials FY2026 第四季度业绩",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828026073360/exhibit991q42026earningsre.htm"
+  }],
   "employeeScope": "财年末全球员工（公司披露约数）",
   "moneyScale": MILLION,
   "researchAndDevelopment": {
@@ -21,7 +33,8 @@ export default defineCompany({
       "FY2022": 2771,
       "FY2023": 3102,
       "FY2024": 3233,
-      "FY2025": 3570
+      "FY2025": 3570,
+      "FY2026": 4184
     },
     "quarterly": {
       "FY2018 Q1": 489,
@@ -58,7 +71,8 @@ export default defineCompany({
       "FY2025 Q4": 917,
       "FY2026 Q1": 928,
       "FY2026 Q2": 1027,
-      "FY2026 Q3": 1100
+      "FY2026 Q3": 1100,
+      "FY2026 Q4": 1129
     }
   },
   "annual": [
@@ -117,6 +131,12 @@ export default defineCompany({
       28368,
       8289,
       36500
+    ],
+    [
+      "FY2026",
+      "2026-10-25",
+      34446,
+      11087
     ]
   ],
   "quarterly": [
@@ -329,6 +349,12 @@ export default defineCompany({
       "2026-07-26",
       9115,
       3075
+    ],
+    [
+      "FY2026 Q4",
+      "2026-10-25",
+      10409,
+      3658
     ]
   ]
 });

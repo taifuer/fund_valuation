@@ -10,8 +10,35 @@ export default defineCompany({
   "currency": "EUR",
   "sourceName": "Siemens Financial Results",
   "sourceUrl": "https://www.siemens.com/en-us/company/investor-relations/annual-reports/",
-  "methodologyNote": "营业利润采用公司披露的 Industrial Business Profit（FY2020 及以前为 Adjusted EBITA）；研发费用采用年度报告单列金额；FY2020 能源业务拆分造成收入与员工口径显著变化。",
-  "employeeScope": "财年末集团员工约数",
+  "latestReport": {
+    "period": "FY2026",
+    "publishedAt": "2026-11-12",
+    "sourceLabel": "西门子 FY2026 初步全年业绩",
+    "sourceUrl": "https://assets.new.siemens.com/siemens/assets/api/uuid:11b1a70b-f540-45bb-824f-0b3fbb927e1b/HQCOPR202611097494EN.pdf"
+  },
+  "reportReferences": [{
+    "period": "FY2026 Q1",
+    "publishedAt": "2026-02-12",
+    "sourceLabel": "西门子 FY2026 Q1 季度业绩",
+    "sourceUrl": "https://assets.new.siemens.com/siemens/assets/api/uuid:958b35dc-9844-4e7f-b30e-eb795d9e74da/HQPR202602097341EN.pdf"
+  }, {
+    "period": "FY2026 Q2",
+    "publishedAt": "2026-05-13",
+    "sourceLabel": "西门子 FY2026 Q2 季度业绩",
+    "sourceUrl": "https://assets.new.siemens.com/siemens/assets/api/uuid:d4072f41-f21d-4287-af75-0cb72c194262/HQCOPR202605117394EN.pdf"
+  }, {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-08-06",
+    "sourceLabel": "西门子 FY2026 Q3 季度业绩",
+    "sourceUrl": "https://assets.new.siemens.com/siemens/assets/api/uuid:bdf8b45d-34dc-4911-ad72-5aa2a03d1d40/HQCOPR202608037433EN.pdf"
+  }, {
+    "period": "FY2026 Q4",
+    "publishedAt": "2026-11-12",
+    "sourceLabel": "西门子 FY2026 第四季度业绩",
+    "sourceUrl": "https://assets.new.siemens.com/siemens/assets/api/uuid:11b1a70b-f540-45bb-824f-0b3fbb927e1b/HQCOPR202611097494EN.pdf"
+  }],
+  "methodologyNote": "营业利润采用公司披露的 Industrial Business Profit（FY2020 及以前为 Adjusted EBITA）；研发费用采用合并损益表；FY2020 能源业务拆分造成收入与员工口径显著变化。",
+  "employeeScope": "期末集团员工；季报按千人披露，微小变动不宜视为精确增减",
   "employeeMarkers": [
     {
       "period": "FY2020",
@@ -43,7 +70,18 @@ export default defineCompany({
       "FY2022": 5600,
       "FY2023": 6200,
       "FY2024": 6276,
-      "FY2025": 6559
+      "FY2025": 6559,
+      "FY2026": 6909
+    },
+    "quarterly": {
+      "FY2025 Q1": 1545,
+      "FY2025 Q2": 1621,
+      "FY2025 Q3": 1650,
+      "FY2025 Q4": 1744,
+      "FY2026 Q1": 1637,
+      "FY2026 Q2": 1654,
+      "FY2026 Q3": 1703,
+      "FY2026 Q4": 1915
     }
   },
   "annual": [
@@ -102,6 +140,13 @@ export default defineCompany({
       78914,
       11766,
       317562
+    ],
+    [
+      "FY2026",
+      "2026-09-30",
+      83372,
+      13292,
+      319000
     ]
   ],
   "quarterly": [
@@ -204,44 +249,55 @@ export default defineCompany({
     [
       "FY2025 Q1",
       "2024-12-31",
-      18400,
-      2500
+      18353,
+      2517
     ],
     [
       "FY2025 Q2",
       "2025-03-31",
-      19800,
-      3200
+      19757,
+      3239
     ],
     [
       "FY2025 Q3",
       "2025-06-30",
-      19400,
-      2800
+      19377,
+      2820
     ],
     [
       "FY2025 Q4",
       "2025-09-30",
-      21314,
-      3266
+      21427,
+      3190,
+      318000
     ],
     [
       "FY2026 Q1",
       "2025-12-31",
-      19100,
-      2900
+      19139,
+      2904,
+      317000
     ],
     [
       "FY2026 Q2",
       "2026-03-31",
-      19800,
-      3000
+      19756,
+      2969,
+      317000
     ],
     [
       "FY2026 Q3",
       "2026-06-30",
-      20800,
-      3500
+      20794,
+      3524,
+      317000
+    ],
+    [
+      "FY2026 Q4",
+      "2026-09-30",
+      23683,
+      3895,
+      319000
     ]
   ]
 });

@@ -10,6 +10,12 @@ export default defineCompany({
   "currency": "CNY",
   "sourceName": "京东投资者关系",
   "sourceUrl": "https://ir.jd.com/quarterly-results",
+  "latestReport": {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-11-17",
+    "sourceLabel": "京东 FY2026 Q3 业绩公告",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1549802/000119312526464688/d179042dex991.htm"
+  },
   "methodologyNote": "营业利润与研发费用采用 U.S. GAAP 合并口径；员工采用年报 Total employees，不使用包含兼职、实习生及关联企业人员的 JD Ecosystem 口径。",
   "employeeScope": "年末员工总数（年报 Total employees）",
   "moneyScale": MILLION,
@@ -59,7 +65,8 @@ export default defineCompany({
       "FY2025 Q3": 5646,
       "FY2025 Q4": 6663,
       "FY2026 Q1": 6866,
-      "FY2026 Q2": 7299
+      "FY2026 Q2": 7299,
+      "FY2026 Q3": 7730
     }
   },
   "annual": [
@@ -331,6 +338,12 @@ export default defineCompany({
       "2026-06-30",
       346401,
       4547
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      309593,
+      5154
     ]
   ]
 });

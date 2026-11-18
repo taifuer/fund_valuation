@@ -11,10 +11,10 @@ export default defineCompany({
   "sourceName": "NVIDIA Investor Relations",
   "sourceUrl": "https://investor.nvidia.com/financial-info/financial-reports-and-results/default.aspx",
   "latestReport": {
-    "period": "FY2027 Q2",
-    "publishedAt": "2026-08-26",
-    "sourceLabel": "NVIDIA FY2027 第二季度业绩",
-    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/nvda-20260826.htm"
+    "period": "FY2027 Q3",
+    "publishedAt": "2026-11-17",
+    "sourceLabel": "NVIDIA FY2027 第三季度业绩",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
   },
   "employeeScope": "财年末员工",
   "reportReferences": [{
@@ -69,7 +69,8 @@ export default defineCompany({
       "FY2026 Q3": 4705,
       "FY2026 Q4": 5512,
       "FY2027 Q1": 6321,
-      "FY2027 Q2": 7054
+      "FY2027 Q2": 7054,
+      "FY2027 Q3": 7454
     }
   },
   "annual": [
@@ -334,6 +335,12 @@ export default defineCompany({
       "2026-07-26",
       96221,
       63734
+    ],
+    [
+      "FY2027 Q3",
+      "2026-10-25",
+      115844,
+      77520
     ]
   ]
 });

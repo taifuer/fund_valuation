@@ -10,6 +10,12 @@ export default defineCompany({
   "currency": "CNY",
   "sourceName": "百度投资者关系",
   "sourceUrl": "https://ir.baidu.com/financial-reports/",
+  "latestReport": {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-11-16",
+    "sourceLabel": "百度 FY2026 Q3 业绩公告",
+    "sourceUrl": "https://ir.baidu.com/static-files/18cb73c4-a15b-4072-ba05-c2e3f49e68ac"
+  },
   "methodologyNote": "FY2025 第三季度确认长期资产减值，营业利润波动不宜直接等同于主营业务变化。",
   "employeeScope": "年末全职员工（公司披露约数）",
   "employeeMarkers": [
@@ -65,7 +71,8 @@ export default defineCompany({
       "FY2025 Q3": 5179,
       "FY2025 Q4": 5591,
       "FY2026 Q1": 4381,
-      "FY2026 Q2": 4607
+      "FY2026 Q2": 4607,
+      "FY2026 Q3": 4829
     }
   },
   "annual": [
@@ -330,6 +337,12 @@ export default defineCompany({
       "2026-06-30",
       31325,
       3024
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      30807,
+      626
     ]
   ]
 });

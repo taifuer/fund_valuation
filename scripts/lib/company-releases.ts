@@ -148,6 +148,7 @@ export function extractReportCandidates(body: string, baseUrl: string, periods: 
     try { decodedUrl = decodeURI(decodedUrl); } catch { /* keep the original URL */ }
     const evidence = `${link.title} ${decodedUrl}`;
     const key = `${period}:${link.url}`;
+    if (/^(?:live\s+)?webcast(?:\s+replay)?$/i.test(link.title)) return false;
     const titleYears: string[] = link.title.match(/\b20\d{2}\b/g) ?? [];
     if (titleYears.length && !titleYears.includes(period.slice(2, 6))) return false;
     const schedulingOnly = /invitation|\binvite\b|guidance|preliminary|\bcalendar\b|will\s+(?:report|announce|release)|to\s+(?:report|announce|release)|announcement\s+of\s+(?:a\s+)?(?:webcast\s+)?conference\s+call|conference\s+call\s+(?:access|registration|details)|邀请|邀請|预告|預告|业绩预期|業績預期|公告日期|发布日期|發佈日期|잠정|안내/i.test(evidence);

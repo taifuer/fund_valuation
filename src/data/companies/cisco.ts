@@ -11,16 +11,26 @@ export default defineCompany({
   sourceName: 'Cisco 投资者关系',
   sourceUrl: 'https://investor.cisco.com/financial-information/financial-results/default.aspx',
   latestReport: {
+    period: 'FY2027 Q1',
+    publishedAt: '2026-11-12',
+    sourceLabel: 'Cisco FY2027 第一季度业绩',
+    sourceUrl: 'https://www.sec.gov/Archives/edgar/data/858877/000085887726000170/exhibit991pressrelease-q1f.htm',
+  },
+  reportReferences: [{
     period: 'FY2026 Q4',
     publishedAt: '2026-08-12',
     sourceLabel: 'Cisco FY2026 第四季度及全年业绩',
     sourceUrl: 'https://www.sec.gov/Archives/edgar/data/858877/000085887726000106/exhibit991pressrelease-q4f.htm',
-  },
-  reportReferences: [{
+  }, {
     period: 'FY2026',
     publishedAt: '2026-09-02',
     sourceLabel: 'Cisco FY2026 · SEC 10-K',
     sourceUrl: 'https://www.sec.gov/Archives/edgar/data/858877/000085887726000132/csco-20260725.htm',
+  }, {
+    period: 'FY2027 Q1',
+    publishedAt: '2026-11-17',
+    sourceLabel: 'Cisco FY2027 Q1 · SEC 10-Q',
+    sourceUrl: 'https://www.sec.gov/Archives/edgar/data/858877/000085887726000185/csco-20261024.htm',
   }],
   methodologyNote: '财年截至 7 月末附近的周六；第四季度由全年减去前三季度。FY2026 员工约数采用正式 10-K 披露，季度不推算员工人数。',
   employeeScope: '财年末全球员工（官方约数）',
@@ -54,6 +64,7 @@ export default defineCompany({
       'FY2024 Q1': 1913, 'FY2024 Q2': 1943, 'FY2024 Q3': 1948, 'FY2024 Q4': 2179,
       'FY2025 Q1': 2286, 'FY2025 Q2': 2299, 'FY2025 Q3': 2335, 'FY2025 Q4': 2380,
       'FY2026 Q1': 2400, 'FY2026 Q2': 2355, 'FY2026 Q3': 2377, 'FY2026 Q4': 2431,
+      'FY2027 Q1': 2423,
     },
   },
   annual: [
@@ -104,5 +115,6 @@ export default defineCompany({
     ['FY2026 Q2', '2026-01-24', 15349, 3781],
     ['FY2026 Q3', '2026-04-25', 15841, 3960],
     ['FY2026 Q4', '2026-07-25', 17252, 4264],
+    ['FY2027 Q1', '2026-10-24', 18517, 5598],
   ],
 });

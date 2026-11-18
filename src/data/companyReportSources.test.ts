@@ -43,9 +43,9 @@ describe('company report sources', () => {
 
   it('uses the complete annual report for Cisco headcount and the earnings release for its derived Q4', () => {
     const cisco = company('cisco');
-    expect(resolveCompanyReportReference(cisco, cisco.annual[cisco.annual.length - 1]))
+    expect(resolveCompanyReportReference(cisco, cisco.annual.find(point => point.period === 'FY2026')!))
       .toMatchObject({ period: 'FY2026', publishedAt: '2026-09-02', exact: true });
-    expect(resolveCompanyReportReference(cisco, cisco.quarterly[cisco.quarterly.length - 1]))
+    expect(resolveCompanyReportReference(cisco, cisco.quarterly.find(point => point.period === 'FY2026 Q4')!))
       .toMatchObject({ period: 'FY2026 Q4', publishedAt: '2026-08-12', exact: true });
   });
 });

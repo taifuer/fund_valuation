@@ -48,6 +48,28 @@ describe('November 2026 reviewed disclosures', () => {
     expect(last(company('toyota').quarterly)).toMatchObject({ revenue: 13437e9, operatingProfit: 1127.6e9, researchAndDevelopment: 412.9e9, employees: 367173 });
   });
 
+  it.each([
+    ['tencent', 'FY2026 Q3', '2026-09-30', '2026-11-18', 207336, 59147, 32362, 119398],
+    ['jd', 'FY2026 Q3', '2026-09-30', '2026-11-17', 309593, 5154, 7730, null],
+    ['baidu', 'FY2026 Q3', '2026-09-30', '2026-11-16', 30807, 626, 4829, null],
+    ['nvidia', 'FY2027 Q3', '2026-10-25', '2026-11-17', 115844, 77520, 7454, null],
+    ['cisco', 'FY2027 Q1', '2026-10-24', '2026-11-12', 18517, 5598, 2423, null],
+    ['appliedMaterials', 'FY2026 Q4', '2026-10-25', '2026-11-12', 10409, 3658, 1129, null],
+    ['siemens', 'FY2026 Q4', '2026-09-30', '2026-11-12', 23683, 3895, 1915, 319000],
+    ['smic', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3190.038, 710.063, 258.378, null],
+    ['foxconn', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3015633.915, 115350.449, 31256.134, null],
+  ] as const)('links the reviewed %s quarter to its results, not a call or cumulative figures', (id, period, end, date, sales, profit, rd, employees) => {
+    const record = company(id);
+    const point = record.quarterly.find(item => item.period === period)!;
+    expect(point).toMatchObject({ periodEnd: end, employees });
+    expect(point.revenue).toBeCloseTo(sales * 1e6, 0);
+    expect(point.operatingProfit).toBeCloseTo(profit * 1e6, 0);
+    expect(point.researchAndDevelopment).toBeCloseTo(rd * 1e6, 0);
+    expect(resolveCompanyReportReference(record, point)).toMatchObject({ exact: true, publishedAt: date });
+    expect(companyReportEvents.find(event => event.companyId === id && event.period === period))
+      .toMatchObject({ status: 'reported', publishedAt: date });
+  });
+
   it('reconciles derived Q3 profit and research to cumulative disclosures', () => {
     for (const [id, profit, research] of [['byd', 27011.743, 36277.138], ['hengrui', 7993.8937494, 5422.96935997]] as const) {
       const record = company(id);
@@ -59,7 +81,7 @@ describe('November 2026 reviewed disclosures', () => {
   });
 
   it('reconciles full fiscal years, allowing reported million-unit rounding', () => {
-    for (const id of ['apple', 'qualcomm', 'visa']) {
+    for (const id of ['apple', 'qualcomm', 'visa', 'siemens', 'appliedMaterials']) {
       const record = company(id);
       const annual = record.annual.find(point => point.period === 'FY2026')!;
       const quarters = record.quarterly.filter(point => point.period.startsWith('FY2026 '));
@@ -69,11 +91,21 @@ describe('November 2026 reviewed disclosures', () => {
     }
   });
 
+  it('reconciles Tencent and Hon Hai quarterly R&D to reported nine-month totals', () => {
+    for (const [id, expected] of [['tencent', 82182], ['foxconn', 88322.090]] as const) {
+      const quarters = company(id).quarterly.filter(point => /^FY2026 Q[1-3]$/.test(point.period));
+      expect(quarters).toHaveLength(3);
+      expect(quarters.reduce((sum, point) => sum + point.researchAndDevelopment!, 0))
+        .toBeCloseTo(expected * 1e6, 0);
+    }
+  });
+
   it('does not copy annual headcounts or promotional approximate counts into quarter-end values', () => {
     expect(last(company('apple').annual).employees).toBe(167000);
     expect(last(company('qualcomm').annual).employees).toBe(57000);
-    expect(last(company('visa').annual).employees).toBeNull();
-    for (const id of ['apple', 'qualcomm', 'beone', 'novoNordisk']) expect(last(company(id).quarterly).employees).toBeNull();
+    expect(last(company('visa').annual).employees).toBe(34800);
+    expect(last(company('appliedMaterials').annual).employees).toBeNull();
+    for (const id of ['apple', 'qualcomm', 'beone', 'novoNordisk', 'visa']) expect(last(company(id).quarterly).employees).toBeNull();
     expect(last(company('alphabet').quarterly).employees).toBe(204757);
     expect(last(company('amazon').quarterly).employees).toBe(1638000);
     for (const id of ['lilly', 'novoNordisk']) expect(company(id).metricMarkers).toEqual(expect.arrayContaining([

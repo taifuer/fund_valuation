@@ -1,5 +1,12 @@
 import { MILLION, defineCompany } from './shared';
 
+function report(year: number, quarter: number, publishedAt: string, period = `FY${year} Q${quarter}`) {
+  return {
+    period, publishedAt, sourceLabel: `鸿海 ${period} 合并损益表 · 台湾公开资讯观测站`,
+    sourceUrl: `https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=2317&SYEAR=${year}&SSEASON=${quarter}&REPORT_ID=C`,
+  };
+}
+
 export default defineCompany({
   "id": "foxconn",
   "name": "鸿海精密",
@@ -10,7 +17,17 @@ export default defineCompany({
   "currency": "TWD",
   "sourceName": "Hon Hai / TWSE MOPS",
   "sourceUrl": "https://www.foxconn.com/en-us/investor-relations/financial-information/financial-hightlights?section=income-statement",
-  "methodologyNote": "FY2018-FY2022 单季值由 MOPS 官方年初至当季累计损益表相减还原；后续季度来自公司业绩稿，年度数据采用财务亮点精确值；研发费用采用年报单列金额。",
+  "latestReport": report(2026, 3, '2026-11-12'),
+  "reportReferences": [
+    report(2025, 1, '2025-05-14'),
+    report(2025, 2, '2025-08-14'),
+    report(2025, 3, '2025-11-12'),
+    report(2025, 4, '2026-03-16'),
+    report(2025, 4, '2026-03-16', 'FY2025'),
+    report(2026, 1, '2026-05-14'),
+    report(2026, 2, '2026-08-12'),
+  ],
+  "methodologyNote": "营收、营业利润和研发费用采用集团合并口径。FY2025 起优先取台湾公开资讯观测站的单季损益表；仅有累计值时按同财年差额还原。FY2023-FY2024 季度保留公司业绩稿精度。",
   "employeeScope": "年报披露集团员工（期末值；注明约数除外）",
   "employeeMarkers": [
     {
@@ -34,7 +51,16 @@ export default defineCompany({
       "FY2022": 114258,
       "FY2023": 110020,
       "FY2024": 115772,
-      "FY2025": 121705
+      "FY2025": 121705.158
+    },
+    "quarterly": {
+      "FY2025 Q1": 26633.69,
+      "FY2025 Q2": 30196.619,
+      "FY2025 Q3": 30220.612,
+      "FY2025 Q4": 34654.237,
+      "FY2026 Q1": 26579.12,
+      "FY2026 Q2": 30486.836,
+      "FY2026 Q3": 31256.134
     }
   },
   "annual": [
@@ -89,8 +115,8 @@ export default defineCompany({
     [
       "FY2025",
       "2025-12-31",
-      8103105,
-      259223,
+      8103104.763,
+      259222.96,
       900000
     ]
   ],
@@ -266,38 +292,44 @@ export default defineCompany({
     [
       "FY2025 Q1",
       "2025-03-31",
-      1644300,
-      46500
+      1644315.563,
+      46499.962
     ],
     [
       "FY2025 Q2",
       "2025-06-30",
-      1795700,
-      56600
+      1793468.046,
+      56596.217
     ],
     [
       "FY2025 Q3",
       "2025-09-30",
-      2060000,
-      70500
+      2058949.127,
+      70536.196
     ],
     [
       "FY2025 Q4",
       "2025-12-31",
-      2603105,
-      85623
+      2606372.027,
+      85590.585
     ],
     [
       "FY2026 Q1",
       "2026-03-31",
-      2120000,
-      75700
+      2119533.391,
+      75648.689
     ],
     [
       "FY2026 Q2",
       "2026-06-30",
-      2530000,
-      94800
+      2525894.433,
+      94803.032
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      3015633.915,
+      115350.449
     ]
   ]
 });

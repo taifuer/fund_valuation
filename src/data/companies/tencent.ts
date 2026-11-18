@@ -10,7 +10,23 @@ export default defineCompany({
   "currency": "CNY",
   "sourceName": "腾讯投资者关系",
   "sourceUrl": "https://www.tencent.com/investors/results/",
-  "methodologyNote": "营业利润采用公司 IFRS 披露口径，投资相关项目可能增加年度波动；研发费用采用年度报告单列金额。",
+  "latestReport": {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-11-18",
+    "sourceLabel": "腾讯 FY2026 Q3 业绩公告",
+    "sourceUrl": "https://www.tencent.com/wp-content/uploads/2026/11/E700_3Qresults.pdf"
+  },
+  "reportReferences": [
+    { "period": "FY2025", "publishedAt": "2026-03-18", "sourceLabel": "腾讯 FY2025 全年业绩",
+      "sourceUrl": "https://static.www.tencent.com/uploads/2026/03/18/f78591955e05a6db4e31e128bdaefefa.pdf" },
+    { "period": "FY2025 Q4", "publishedAt": "2026-03-18", "sourceLabel": "腾讯 FY2025 第四季度及全年业绩",
+      "sourceUrl": "https://static.www.tencent.com/uploads/2026/03/18/f78591955e05a6db4e31e128bdaefefa.pdf" },
+    { "period": "FY2026 Q1", "publishedAt": "2026-05-13", "sourceLabel": "腾讯 FY2026 第一季度业绩",
+      "sourceUrl": "https://static.www.tencent.com/uploads/2026/05/13/59cf8219adbb046153f69387479350ac.pdf" },
+    { "period": "FY2026 Q2", "publishedAt": "2026-08-12", "sourceLabel": "腾讯 FY2026 第二季度及中期业绩",
+      "sourceUrl": "https://www.tencent.com/wp-content/uploads/2026/08/E700_IRA.pdf" }
+  ],
+  "methodologyNote": "营业利润采用公司 IFRS 披露口径，投资相关项目可能增加年度波动；研发费用采用报告附注中披露的研发支出总额，不以研发人员薪酬代替。",
   "employeeScope": "期末集团员工",
   "moneyScale": MILLION,
   "researchAndDevelopment": {
@@ -23,6 +39,15 @@ export default defineCompany({
       "FY2023": 64078,
       "FY2024": 70686,
       "FY2025": 85747
+    },
+    "quarterly": {
+      "FY2025 Q1": 18910,
+      "FY2025 Q2": 20251,
+      "FY2025 Q3": 22822,
+      "FY2025 Q4": 23764,
+      "FY2026 Q1": 22542,
+      "FY2026 Q2": 27278,
+      "FY2026 Q3": 32362
     }
   },
   "annual": [
@@ -309,6 +334,13 @@ export default defineCompany({
       204785,
       67276,
       115927
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      207336,
+      59147,
+      119398
     ]
   ]
 });

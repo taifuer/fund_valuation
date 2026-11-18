@@ -90,6 +90,7 @@ describe('non-US company release checks', () => {
     '<a href="/q2-2026-earnings-invitation.pdf">Q2 2026 Earnings Conference Invitation</a>',
     '<a href="/q2-2026.pdf">Announcement of Webcast Conference Call on Q2 2026 Results</a>',
     '<a href="/q2-2026.pdf">Q2 2026 Results Conference Call Access Details</a>',
+    '<a href="/events/event-details/pdd-2q-2026-earnings-conference-call">Webcast</a>',
     '<a href="/q2-2026-guidance">Q2 2026 Earnings Guidance</a>',
     '<a href="/q2-2026-results">Q2 2026 Preliminary Results</a>',
     '<a href="/q2-2026-results">2026年第二季度业绩预告</a>',
