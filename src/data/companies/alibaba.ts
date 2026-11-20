@@ -1,5 +1,11 @@
 import { MILLION, defineCompany } from './shared';
 
+const septemberReport = {
+  publishedAt: '2026-11-19',
+  sourceLabel: '阿里巴巴 2026 年 9 月季度及中期业绩',
+  sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1577552/000110465926130115/tm2630263d1_ex99-1.htm',
+};
+
 export default defineCompany({
   "id": "alibaba",
   "name": "阿里巴巴",
@@ -10,6 +16,12 @@ export default defineCompany({
   "currency": "CNY",
   "sourceName": "阿里巴巴投资者关系",
   "sourceUrl": "https://www.alibabagroup.com/en-US/ir-financial-reports-quarterly-results",
+  latestReport: { period: 'FY2027 Q2', ...septemberReport },
+  reportReferences: [
+    { period: 'FY2027 H1', ...septemberReport },
+    { period: 'FY2027 Q1', publishedAt: '2026-08-20', sourceLabel: '阿里巴巴 2026 年 6 月季度业绩',
+      sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1577552/000110465926099220/tm2623667d1_ex99-1.htm' },
+  ],
   "methodologyNote": "财年截至次年 3 月；员工变化受组织与业务处置影响。",
   "employeeScope": "期末员工总数",
   "employeeMarkers": [
@@ -36,6 +48,7 @@ export default defineCompany({
       "FY2025": 57151,
       "FY2026": 66533
     },
+    "halfYear": { "FY2027 H1": 45161 },
     "quarterly": {
       "FY2019 Q1": 11510,
       "FY2019 Q2": 8365,
@@ -68,7 +81,9 @@ export default defineCompany({
       "FY2026 Q1": 15001,
       "FY2026 Q2": 17095,
       "FY2026 Q3": 15480,
-      "FY2026 Q4": 18957
+      "FY2026 Q4": 18957,
+      "FY2027 Q1": 22529,
+      "FY2027 Q2": 22632
     }
   },
   "annual": [
@@ -128,6 +143,9 @@ export default defineCompany({
       50150,
       131462
     ]
+  ],
+  "halfYear": [
+    ["FY2027 H1", "2026-09-30", 540472, 44277, 133073]
   ],
   "quarterly": [
     [
@@ -352,6 +370,7 @@ export default defineCompany({
       268953,
       15161,
       132165
-    ]
+    ],
+    ["FY2027 Q2", "2026-09-30", 271519, 29116, 133073]
   ]
 });

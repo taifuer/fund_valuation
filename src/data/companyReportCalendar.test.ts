@@ -25,11 +25,10 @@ describe('company report calendar', () => {
   it('keeps future events limited to explicitly confirmed announcements', () => {
     const scheduled = companyReportEvents.filter((event) => event.status === 'scheduled');
     for (const [id, period, date, host] of [
-      ['alibaba', 'FY2027 Q2', '2026-11-19', 'www.alibabagroup.com'],
-      ['pdd', 'FY2026 Q3', '2026-11-19', 'investor.pddholdings.com'],
-      ['walmart', 'FY2027 Q3', '2026-11-19', 'corporate.walmart.com'],
       ['xiaomi', 'FY2026 Q3', '2026-11-24', 'ir.mi.com'],
       ['meituan', 'FY2026 Q3', '2026-11-27', 'www1.hkexnews.hk'],
+      ['crm', 'FY2027 Q3', '2026-12-02', 'investor.salesforce.com'],
+      ['broadcom', 'FY2026 Q4', '2026-12-09', 'investors.broadcom.com'],
     ]) {
       const event = scheduled.find(item => item.companyId === id && item.period === period)!;
       expect(event.publishedAt).toBe(date);

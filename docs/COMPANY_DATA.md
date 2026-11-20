@@ -78,6 +78,11 @@
 
 ## 逐期来源补全
 
+### 2026-11-20 核验
+
+- 补入 11 月 19 日披露的[阿里巴巴 FY2027 Q2 和 H1](https://www.sec.gov/Archives/edgar/data/1577552/000110465926130115/tm2630263d1_ex99-1.htm)、[拼多多 FY2026 Q3](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial) 和[沃尔玛 FY2027 Q3](https://www.sec.gov/Archives/edgar/data/104169/000010416926000168/earningsreleasefy27q3.htm)。阿里半年采用直接披露值，产品开发费用与两季原报对账，期末人数不累加；沃尔玛营业收入取总收入，不用净销售额。
+- Salesforce 12 月 2 日、博通 12 月 9 日均为官方确认的美国当地盘后业绩日程，尚未录入业绩数字。
+
 ### 2026-11-18 核验
 
 - 更新腾讯、京东、百度、中芯国际、鸿海 FY2026 Q3，英伟达 FY2027 Q3、思科 FY2027 Q1，以及西门子、应用材料 FY2026 Q4 和全年。西门子全年是公司公布的初步业绩，利润沿用 Industrial Business Profit；应用材料全年业绩稿未披露期末员工数，留空。

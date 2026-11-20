@@ -10,6 +10,12 @@ export default defineCompany({
   "currency": "USD",
   "sourceName": "Walmart Investor Relations",
   "sourceUrl": "https://stock.walmart.com/financial-information/financial-results",
+  "latestReport": {
+    "period": "FY2027 Q3",
+    "publishedAt": "2026-11-19",
+    "sourceLabel": "沃尔玛 FY2027 第三季度业绩",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000168/earningsreleasefy27q3.htm"
+  },
   "methodologyNote": "财年截至次年 1 月 31 日；营业收入采用公司披露的 Total revenues；公司未单列可比研发费用。",
   "employeeScope": "财年末全球员工约数",
   "moneyScale": MILLION,
@@ -275,6 +281,7 @@ export default defineCompany({
       "2026-07-31",
       187937,
       9383
-    ]
+    ],
+    ["FY2027 Q3", "2026-10-31", 188835, 7770]
   ]
 });

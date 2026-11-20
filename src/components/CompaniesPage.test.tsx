@@ -154,7 +154,9 @@ describe('CompaniesPage', () => {
     window.history.replaceState({}, '', '/companies?company=pdd');
     render(<CompaniesPage />);
 
-    expect(screen.getByRole('link', { name: '最新报告 · 2026.08.24' }))
+    expect(screen.getByRole('link', { name: '最新报告 · 2026.11.19' }))
+      .toHaveAttribute('href', expect.stringContaining('pdd-holdings-announces-third-quarter-2026'));
+    expect(screen.getByRole('link', { name: '拼多多 FY2026 Q2官方报告' }))
       .toHaveAttribute('href', expect.stringContaining('sec.gov/Archives/edgar/data/1737806'));
   });
 
@@ -336,7 +338,7 @@ describe('CompaniesPage', () => {
     expect(details).toHaveAttribute('open');
     const table = screen.getByRole('table', { name: '阿里巴巴披露明细' });
     expect(within(table).getAllByRole('row')).toHaveLength(13);
-    expect(within(table).getByText('FY2027 Q1')).toBeInTheDocument();
+    expect(within(table).getByText('FY2027 Q2')).toBeInTheDocument();
     expect(within(table).queryByText('FY2019 Q1')).not.toBeInTheDocument();
 
     const quarterCount = (id: string) => companies.find(company => company.id === id)!.quarterly.length;
@@ -410,7 +412,9 @@ describe('CompaniesPage', () => {
 
     fireEvent.click(within(screen.getByLabelText('地区筛选')).getByRole('button', { name: /全部/ }));
     fireEvent.click(screen.getByRole('button', { name: /阿里巴巴/ }));
-    expect(screen.getByRole('link', { name: /阿里巴巴 FY2027 Q1官方报告归档/ }))
+    expect(screen.getByRole('link', { name: '阿里巴巴 FY2027 Q2官方报告' }))
+      .toHaveAttribute('href', expect.stringContaining('tm2630263d1_ex99-1.htm'));
+    expect(screen.getByRole('link', { name: /阿里巴巴 FY2026 Q3官方报告归档/ }))
       .toBeInTheDocument();
   });
 

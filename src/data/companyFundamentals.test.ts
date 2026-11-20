@@ -432,11 +432,9 @@ describe('company fundamentals offline dataset', () => {
     });
   });
 
-  it('keeps PDD audited annual reconciliation and latest quarterly results explicit', () => {
+  it('keeps PDD audited annual reconciliation and the reviewed second quarter intact', () => {
     const pdd = companyFundamentalsDataset.companies.find((company) => company.id === 'pdd')!;
-    const latest = pdd.quarterly[pdd.quarterly.length - 1]!;
-
-    expect(latest).toMatchObject({
+    expect(pdd.quarterly.find(point => point.period === 'FY2026 Q2')).toMatchObject({
       period: 'FY2026 Q2',
       periodEnd: '2026-06-30',
       revenue: 112_358_000_000,
@@ -446,7 +444,7 @@ describe('company fundamentals offline dataset', () => {
     expect(pdd.annual.find((point) => point.period === 'FY2025')?.operatingProfit)
       .toBe(93_102_131_000);
     expect(pdd.metricMarkers?.some((marker) => marker.period === 'FY2025 Q4')).toBe(true);
-    expect(pdd.latestReport?.publishedAt).toBe('2026-08-24');
+    expect(pdd.reportReferences?.find(reference => reference.period === 'FY2026 Q2')?.publishedAt).toBe('2026-08-24');
   });
 
   it('includes Cisco fiscal 2026 full-year and fourth-quarter GAAP results', () => {

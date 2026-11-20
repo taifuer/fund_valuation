@@ -58,16 +58,44 @@ describe('November 2026 reviewed disclosures', () => {
     ['siemens', 'FY2026 Q4', '2026-09-30', '2026-11-12', 23683, 3895, 1915, 319000],
     ['smic', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3190.038, 710.063, 258.378, null],
     ['foxconn', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3015633.915, 115350.449, 31256.134, null],
+    ['alibaba', 'FY2027 Q2', '2026-09-30', '2026-11-19', 271519, 29116, 22632, 133073],
+    ['pdd', 'FY2026 Q3', '2026-09-30', '2026-11-19', 108341, 31164, 5059, null],
+    ['walmart', 'FY2027 Q3', '2026-10-31', '2026-11-19', 188835, 7770, null, null],
   ] as const)('links the reviewed %s quarter to its results, not a call or cumulative figures', (id, period, end, date, sales, profit, rd, employees) => {
     const record = company(id);
     const point = record.quarterly.find(item => item.period === period)!;
     expect(point).toMatchObject({ periodEnd: end, employees });
     expect(point.revenue).toBeCloseTo(sales * 1e6, 0);
     expect(point.operatingProfit).toBeCloseTo(profit * 1e6, 0);
-    expect(point.researchAndDevelopment).toBeCloseTo(rd * 1e6, 0);
+    if (rd == null) expect(point.researchAndDevelopment).toBeNull();
+    else expect(point.researchAndDevelopment).toBeCloseTo(rd * 1e6, 0);
     expect(resolveCompanyReportReference(record, point)).toMatchObject({ exact: true, publishedAt: date });
     expect(companyReportEvents.find(event => event.companyId === id && event.period === period))
       .toMatchObject({ status: 'reported', publishedAt: date });
+  });
+
+  it('matches the new period-end market caps to the quarter and keeps their original USD currency', () => {
+    for (const [id, end, value] of [
+      ['alibaba', '2026-09-30', 267303963450],
+      ['pdd', '2026-09-30', 110939520248],
+      ['walmart', '2026-10-31', 979896998226],
+    ] as const) {
+      expect(companySeries(company(id), 'quarterly').find(point => point.periodEnd === end))
+        .toMatchObject({ marketCap: { periodEnd: end, value, currency: 'USD' } });
+    }
+  });
+
+  it('prefers the directly reported Alibaba H1, reconciles its flows and uses the closing headcount', () => {
+    const record = company('alibaba');
+    const half = companySeries(record, 'half').find(point => point.period === 'FY2027 H1')!;
+    const quarters = record.quarterly.filter(point => /^FY2027 Q[12]$/.test(point.period));
+    expect(half.derived).not.toBe(true);
+    expect(half).toMatchObject({ revenue: 540472e6, operatingProfit: 44277e6, researchAndDevelopment: 45161e6, employees: 133073 });
+    for (const key of ['revenue', 'operatingProfit', 'researchAndDevelopment'] as const) {
+      expect(quarters.reduce((total, row) => total + row[key]!, 0)).toBe(half[key]);
+    }
+    expect(resolveCompanyReportReference(record, half))
+      .toMatchObject({ exact: true, sourceUrl: record.latestReport!.sourceUrl, publishedAt: '2026-11-19' });
   });
 
   it('reconciles derived Q3 profit and research to cumulative disclosures', () => {

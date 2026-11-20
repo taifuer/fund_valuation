@@ -751,6 +751,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/baba/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:47.285Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 267303963450,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/baba/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-20T13:55:31.545Z"
     }
   ],
   "jd": [
@@ -1107,6 +1114,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/pdd/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:50.593Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 110939520248,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/pdd/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-20T13:55:34.971Z"
     }
   ],
   "tencent": [
@@ -3768,6 +3782,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/wmt/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:10.652Z"
+    },
+    {
+      "periodEnd": "2026-10-31",
+      "value": 979896998226,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/wmt/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-11-20T13:55:39.000Z"
     }
   ],
   "ibm": [

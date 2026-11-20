@@ -11,11 +11,17 @@ export default defineCompany({
   sourceName: 'PDD Holdings 投资者关系',
   sourceUrl: 'https://investor.pddholdings.com/financial-information/quarterly-results/',
   latestReport: {
+    period: 'FY2026 Q3',
+    publishedAt: '2026-11-19',
+    sourceLabel: 'PDD Holdings 2026 年第三季度业绩',
+    sourceUrl: 'https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial',
+  },
+  reportReferences: [{
     period: 'FY2026 Q2',
     publishedAt: '2026-08-24',
     sourceLabel: 'PDD Holdings 2026 年第二季度业绩',
     sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1737806/000110465926100534/tm2623874d1_ex99-1.htm',
-  },
+  }],
   methodologyNote: '营业收入、营业利润与研发费用采用 U.S. GAAP；季度序列从连续、可逐期核验的 FY2022 起展示。',
   employeeScope: '年末员工总数',
   metricMarkers: [
@@ -57,6 +63,7 @@ export default defineCompany({
       'FY2025 Q4': 4994.884,
       'FY2026 Q1': 4418,
       'FY2026 Q2': 4567,
+      'FY2026 Q3': 5059,
     },
   },
   annual: [
@@ -88,5 +95,6 @@ export default defineCompany({
     ['FY2025 Q4', '2025-12-31', 123912.194, 26197.745],
     ['FY2026 Q1', '2026-03-31', 106229, 19566],
     ['FY2026 Q2', '2026-06-30', 112358, 27764],
+    ['FY2026 Q3', '2026-09-30', 108341, 31164],
   ],
 });
