@@ -8,24 +8,29 @@ export function startAdaptivePolling(task: AsyncTask, delay: () => number): () =
   let stopped = false;
   let running = false;
   let timer: number | null = null;
+  let lastRun = -Infinity;
 
   function clearTimer() {
     if (timer !== null) window.clearTimeout(timer);
     timer = null;
   }
 
-  function schedule() {
+  function schedule(remaining = delay()) {
     clearTimer();
     if (stopped || !pageIsVisible()) return;
-    timer = window.setTimeout(run, Math.max(delay(), 1_000));
+    timer = window.setTimeout(run, Math.max(remaining, 1_000));
   }
 
   async function run() {
     timer = null;
     if (stopped || !pageIsVisible() || running) return;
     running = true;
+    lastRun = Date.now();
     try {
       await task();
+    } catch {
+      // A transient refresh failure must not cancel the next scheduled tick.
+      console.warn('Scheduled data refresh failed');
     } finally {
       running = false;
       schedule();
@@ -33,8 +38,15 @@ export function startAdaptivePolling(task: AsyncTask, delay: () => number): () =
   }
 
   function handleVisibilityChange() {
+    if (!pageIsVisible()) { clearTimer(); return; }
+    if (running) return;
+    const age = Date.now() - lastRun;
+    if (age < 15_000) {
+      if (timer === null) schedule(delay() - age);
+      return;
+    }
     clearTimer();
-    if (pageIsVisible() && !running) void run();
+    void run();
   }
 
   document.addEventListener('visibilitychange', handleVisibilityChange);

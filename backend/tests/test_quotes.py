@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from backend.quotes import normalize_quote_line
+from backend.quotes import normalize_quote_line, us_extended_datetime
 
 
 def captured_at(value: str) -> int:
@@ -12,6 +12,12 @@ def captured_at(value: str) -> int:
 
 
 class QuoteNormalizationTests(unittest.TestCase):
+    def test_invalid_extended_dates_and_non_finite_prices_are_not_quotes(self) -> None:
+        for raw in ('Feb 30 2:15PM EST', 'Nov 25 9:99AM EST', 'Nov 25 25:00AM EST'):
+            self.assertEqual(us_extended_datetime(raw, '2026'), ('', None))
+        for price in ('NaN', 'Infinity', '-Infinity'):
+            self.assertIsNone(normalize_quote_line('int_nikkei', f'var hq_str_int_nikkei="Nikkei,{price},1,0.1,2026-11-25";', 1000))
+
     def test_full_cn_quote_keeps_current_exchange_time(self) -> None:
         fields = ["测试", "10", "10", "10.2", *(["0"] * 26), "2026-07-01", "10:15:00", "00"]
         record = normalize_quote_line(

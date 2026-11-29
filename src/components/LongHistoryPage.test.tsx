@@ -156,6 +156,21 @@ describe('long-term history page', () => {
     await screen.findByText('历史数据加载失败，请重试');
   });
 
+  it('retries only the selected asset, not later asset selections', async () => {
+    let available = false;
+    vi.mocked(fetchLongHistory).mockImplementation(async id => !id ? catalog :
+      id === 'INX' && !available ? null : series(id === 'INX' ? sp : ndx));
+    render(<LongHistoryPage />);
+    await screen.findByText('该标的暂无已归档历史');
+    available = true;
+    fireEvent.click(screen.getByRole('button', {name:'重试'}));
+    await screen.findByRole('table', {name:'标普500年度收益'});
+    expect(fetchLongHistory).toHaveBeenCalledWith('INX', true);
+    fireEvent.click(within(screen.getByRole('group', {name:'历史标的'})).getByRole('button', {name:'纳指100'}));
+    await screen.findByRole('table', {name:'纳指100年度收益'});
+    expect(fetchLongHistory).toHaveBeenLastCalledWith('NDX', false);
+  });
+
   it('does not display an unavailable first-year return as zero', async () => {
     const partial = { ...sp, annual: [{ ...sp.annual[0], return: null, reason: '首年非完整年度' }] };
     vi.mocked(fetchLongHistory).mockImplementation(async id => id ? series(partial) : catalog);

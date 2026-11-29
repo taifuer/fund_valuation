@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchLongHistory } from '../api';
 import { choiceFromSearch, replaceSearchParams } from '../routing';
 import { chartPointerX, fitAxisTicks } from '../chartLayout';
@@ -33,6 +33,7 @@ export default function LongHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const retry = useRef<{catalog: boolean; asset?: string}>({catalog: false});
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [allYears, setAllYears] = useState(false);
   const { width, ref } = useChartWidth();
@@ -50,7 +51,9 @@ export default function LongHistoryPage() {
       if (document.hidden) { timer = setTimeout(load, 15_000); return; }
       setLoading(true);
       try {
-        const data = await fetchLongHistory(undefined, attempt > 0);
+        const force = retry.current.catalog;
+        retry.current.catalog = false;
+        const data = await fetchLongHistory(undefined, force);
         if (cancelled) return;
         if (!data) {
           setError('暂无已归档的历史数据');
@@ -72,9 +75,15 @@ export default function LongHistoryPage() {
   const filtered = catalog?.assets.filter(item => choices.group === 'all' || item.group === choices.group) ?? [];
   const selected = filtered.find(item => item.id === choices.asset)
     ?? filtered.find(item => item.id === 'INX') ?? filtered[0];
+  function retryHistory() {
+    retry.current = {catalog: true, asset: choices.view === 'price' ? selected?.id : undefined};
+    setAttempt(value => value + 1);
+  }
   useEffect(() => {
+    const force = !!selected && retry.current.asset === selected.id;
+    retry.current.asset = undefined;
     if (!selected || choices.view !== 'price') return;
-    if (series?.asset.id === selected.id && attempt === 0) { setLoading(false); return; }
+    if (series?.asset.id === selected.id && !force) { setLoading(false); return; }
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setLoading(true);
@@ -83,10 +92,13 @@ export default function LongHistoryPage() {
     setSelectedIndex(null);
     setAllYears(false);
     const assetId = selected.id;
+    let refresh = force;
     async function load() {
       if (document.hidden) { timer = setTimeout(load, 15_000); return; }
       try {
-        const payload = await fetchLongHistory(assetId, attempt > 0);
+        const pending = fetchLongHistory(assetId, refresh);
+        refresh = false;
+        const payload = await pending;
         if (cancelled) return;
         if (payload) { setSeries(payload as LongHistorySeries); setError(''); }
         else { setError('该标的暂无已归档历史'); timer = setTimeout(load, 15_000); }
@@ -198,12 +210,12 @@ export default function LongHistoryPage() {
         {filtered.map(item => <button type="button" className={styles.assetChoice} key={item.id} aria-pressed={selected?.id === item.id}
           onClick={() => choose({ asset: item.id })}>{item.name}</button>)}
       </div>}
-      {error && <div role="status" className={styles.message}>{error}<button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button></div>}
+      {error && <div role="status" className={styles.message}>{error}<button type="button" onClick={retryHistory}>重试</button></div>}
       {busy && !error && !currentSeries && <div className={styles.placeholder} aria-busy="true">
         <DataNotice loading message="历史数据加载中..." />
       </div>}
       {choices.view === 'change' && catalog && !comparison && !error && <div role="status" className={styles.message}>
-        区间结果待更新<button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
+        区间结果待更新<button type="button" onClick={retryHistory}>重试</button>
       </div>}
       {choices.view === 'change' && catalog && comparison && <HistoryComparisonTable comparison={comparison} assets={filtered}
         onSelect={id => choose({ asset: id, view: 'price' })} />}

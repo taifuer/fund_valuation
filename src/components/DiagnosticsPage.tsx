@@ -32,7 +32,7 @@ export default function DiagnosticsPage() {
     setError('');
     try {
       const next = await fetchQuoteDiagnostics(token.trim());
-      window.sessionStorage.setItem(TOKEN_KEY, token.trim());
+      try { window.sessionStorage.setItem(TOKEN_KEY, token.trim()); } catch { /* optional in private browsing */ }
       setPayload(next);
     } catch (reason) {
       setPayload(null);
@@ -45,6 +45,9 @@ export default function DiagnosticsPage() {
   const background = payload?.backgroundRefresh as Record<string, unknown> | undefined;
   const serviceStatus = payload?.publicStatus as Record<string, unknown> | undefined;
   const requestMetrics = payload?.requestMetrics as Record<string, unknown> | undefined;
+  const health = payload?.dataHealth as Record<string, unknown> | undefined;
+  const upstream = health?.upstream as Record<string, unknown> | undefined;
+  const checkedAt = Number(health?.updatedAt);
   const requestRoutes = (requestMetrics?.routes ?? []) as Array<Record<string, unknown>>;
   const workerTasks = (payload?.workerTasks ?? []) as Array<Record<string, unknown>>;
   const historyCoverage = payload?.historyCoverage as Record<string, unknown> | undefined;
@@ -91,6 +94,8 @@ export default function DiagnosticsPage() {
             <div><span>兜底</span><strong>{numberValue(payload, 'fallbackCount')}</strong></div>
             <div><span>刷新次数</span><strong>{numberValue(background ?? null, 'runCount')}</strong></div>
             <div><span>进程请求</span><strong>{numberValue(requestMetrics ?? null, 'requestCount')}</strong></div>
+            <div><span>后台上游异常 / 总数</span><strong>{upstream ? `${upstream.errorCount} / ${upstream.total}` : '--'}</strong></div>
+            <div><span>后台采集检查 · 北京时间</span><strong>{checkedAt > 0 ? new Date(checkedAt).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '--'}</strong></div>
             <div><span>平均耗时</span><strong>{numberValue(requestMetrics ?? null, 'averageDurationMs')} ms</strong></div>
             <div><span>最大耗时</span><strong>{numberValue(requestMetrics ?? null, 'maxDurationMs')} ms</strong></div>
             <div><span>缺净值基金</span><strong>{numberValue(coverageSummary ?? null, 'fundsWithoutNav')}</strong></div>

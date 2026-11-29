@@ -25,4 +25,17 @@ describe('pinned holdings detail', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('等待卡片同步'));
     expect(screen.queryByText('Aligned Holdings')).not.toBeInTheDocument();
   });
+  it('keeps the last matching frame mounted during refresh, never across funds or target dates', async () => {
+    vi.mocked(fetchFundEstimates).mockResolvedValueOnce(new Map([[fund.code, {preview: projection, holdings: []} as unknown as FundEstimateResult]]))
+      .mockImplementation(() => new Promise(() => {}));
+    const view = render(<FundHoldingsPanel fund={fund} projection={projection} marketStates={new Map()} />);
+    const table = await screen.findByText('Aligned Holdings');
+    view.rerender(<FundHoldingsPanel fund={fund} projection={{...projection, snapshotId:'next'}} marketStates={new Map()} />);
+    expect(screen.getByText('Aligned Holdings')).toBe(table);
+    expect(screen.getByRole('status')).toHaveTextContent('暂显示上次快照');
+    view.rerender(<FundHoldingsPanel fund={fund} projection={{...projection, targetDate:'2026-09-04'}} marketStates={new Map()} />);
+    expect(screen.queryByText('Aligned Holdings')).toBeNull();
+    view.rerender(<FundHoldingsPanel fund={{...fund, code:'000001'}} projection={projection} marketStates={new Map()} />);
+    expect(screen.queryByText('Aligned Holdings')).toBeNull();
+  });
 });

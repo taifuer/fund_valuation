@@ -28,6 +28,23 @@ from backend.storage import (
 
 
 class StorageMigrationTests(unittest.TestCase):
+    def test_simultaneous_database_startup_and_connection_lifetime(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from backend.storage import get_conn
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'isolated.db'
+            barrier = Barrier(3)
+            def startup(_):
+                barrier.wait(timeout=5)
+                return migrate_database(path)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                self.assertEqual(list(pool.map(startup, range(3))), [SCHEMA_VERSION] * 3)
+            with get_conn(path) as conn:
+                self.assertEqual(conn.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+            with self.assertRaises(sqlite3.ProgrammingError):
+                conn.execute('SELECT 1')
+
     def test_schema_eighteen_seeds_summaries_and_latest_quotes_without_losing_history(self):
         from backend import storage
         with tempfile.TemporaryDirectory(prefix='fund-schema-test-') as directory:

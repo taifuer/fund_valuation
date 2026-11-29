@@ -9,7 +9,7 @@ from .storage import decode_cache_body, encode_cache_body, get_conn
 
 
 def encode_payload(payload: dict, *, compressed: bool = False) -> str | bytes:
-    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    text = json.dumps(payload, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))
     return encode_cache_body(text.encode()) if compressed else text
 
 
@@ -69,6 +69,7 @@ def read_fund_detail(name: str) -> dict | None:
 
 def publish_fund_details(payload: dict[str, dict], now: int) -> dict[str, dict]:
     publications = []
+    changed_codes = []
     compact = {}
     for code, result in payload.items():
         snapshot_id = content_signature(result)
@@ -78,6 +79,7 @@ def publish_fund_details(payload: dict[str, dict], now: int) -> dict[str, dict]:
             result = {key: value for key, value in previous.items() if key != 'generatedAt'}
             payload[code] = result
         else:
+            changed_codes.append(code)
             static = {key: result[key] for key in ('holdings', 'holdingDisclosure') if key in result}
             static_name = f'fund-static:{code}:{content_signature(static)}'
             for kind in ('pending', 'preview'):
@@ -92,14 +94,15 @@ def publish_fund_details(payload: dict[str, dict], now: int) -> dict[str, dict]:
     body = encode_payload(compact, compressed=True)
     with get_conn() as conn:
         conn.executemany('INSERT INTO dashboard_snapshots VALUES (?,?,?) ON CONFLICT(name) DO NOTHING', publications)
-        for code in payload:
-            conn.execute('''DELETE FROM dashboard_snapshots WHERE name LIKE ? AND name NOT IN
-                (SELECT name FROM dashboard_snapshots WHERE name LIKE ? ORDER BY generated_at DESC,rowid DESC LIMIT 3)''',
-                (f'fund-detail:{code}:%', f'fund-detail:{code}:%'))
-            retained = conn.execute('SELECT payload FROM dashboard_snapshots WHERE name LIKE ?',
-                                    (f'fund-detail:{code}:%',)).fetchall()
+        for code in changed_codes:
+            bounds = (f'fund-detail:{code}:', f'fund-detail:{code};')
+            conn.execute('''DELETE FROM dashboard_snapshots WHERE name>=? AND name<? AND name NOT IN
+                (SELECT name FROM dashboard_snapshots WHERE name>=? AND name<? ORDER BY generated_at DESC,rowid DESC LIMIT 3)''',
+                bounds + bounds)
+            retained = conn.execute('SELECT payload FROM dashboard_snapshots WHERE name>=? AND name<?', bounds).fetchall()
             references = {decode_payload(row[0]).get('_holdingsRef', '') for row in retained}
-            for (name,) in conn.execute('SELECT name FROM dashboard_snapshots WHERE name LIKE ?', (f'fund-static:{code}:%',)):
+            for (name,) in conn.execute('SELECT name FROM dashboard_snapshots WHERE name>=? AND name<?',
+                                        (f'fund-static:{code}:', f'fund-static:{code};')):
                 if name not in references:
                     conn.execute('DELETE FROM dashboard_snapshots WHERE name=?', (name,))
         conn.execute('''INSERT INTO dashboard_snapshots VALUES ('fund-estimates',?,?)

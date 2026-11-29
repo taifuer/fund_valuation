@@ -32,6 +32,7 @@ from .server import (
     build_data_health_payload,
     claim_background_job,
     ensure_storage,
+    ensure_market_calendar_seeded,
     mark_background_refresh,
     now_ms,
     prewarm_fund_nav_cache,
@@ -100,6 +101,12 @@ def public_data_health(payload: dict) -> dict:
     return result
 
 
+def publish_data_health() -> None:
+    payload = build_data_health_payload()
+    store_dashboard_snapshot(payload, 'data-health-worker')
+    store_dashboard_snapshot(public_data_health(payload), 'data-health-public')
+
+
 class CoalescingMaintenanceQueue:
     def __init__(self, handler: Callable[[set[str]], None]) -> None:
         self._handler = handler
@@ -134,13 +141,16 @@ class CoalescingMaintenanceQueue:
             except Exception as exc:
                 print(f"Maintenance queue error: {exc}", flush=True)
 
-    def join(self) -> None:
+    def join(self, timeout: float | None = None) -> bool:
+        deadline = None if timeout is None else time.monotonic() + timeout
         while True:
             with self._lock:
                 thread = self._thread
             if thread is None:
-                return
-            thread.join()
+                return True
+            thread.join(None if deadline is None else max(0.0, deadline - time.monotonic()))
+            if deadline is not None and thread.is_alive() and time.monotonic() >= deadline:
+                return False
 
 
 def main() -> None:
@@ -155,7 +165,8 @@ def main() -> None:
     args = parser.parse_args()
 
     ensure_storage()
-    repair_stored_holding_identities()
+    seeded_year = datetime.now(ZoneInfo("Asia/Shanghai")).year
+    initialized = False
     owner = f"worker:{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
     maintenance_interval = max(args.interval, 15 * 60)
     print(f"Refresh worker started: owner={owner}, tick=60s", flush=True)
@@ -199,8 +210,13 @@ def main() -> None:
         tasks: list[str] = []
         errors: list[str] = []
         started = time.monotonic()
+        def due_task(name: str) -> bool:
+            if name not in flags or stop_event.is_set():
+                return False
+            state = background_refresh_state_snapshot()
+            return state.get('owner') == owner and state.get('leaseUntil', 0) > now_ms()
         with app.app_context():
-            if "fund_history_latest" in flags:
+            if due_task("fund_history_latest"):
                 try:
                     result = run_task("fund_history_latest", refresh_latest_fund_history)
                     tasks.append(
@@ -208,82 +224,82 @@ def main() -> None:
                         f" failed:{result['failed']}"
                     )
                     errors.extend(f"fund-history-latest: {error}" for error in result["errors"])
-                    if result["updated"]:
+                    if result["updated"] and not stop_event.is_set():
                         estimate_result = run_task("fund_estimates", refresh_fund_estimate_snapshots)
                         tasks.append(f"fund-estimates:{estimate_result['funds']}")
                 except Exception as exc:
                     errors.append(f"fund-history-latest: {exc}")
-            if "fund_nav" in flags:
+            if due_task("fund_nav"):
                 try:
                     prewarm_fund_nav_cache()
                     tasks.append("fund-nav")
                 except Exception as exc:
                     errors.append(f"fund-nav: {exc}")
-            if "market_history" in flags:
+            if due_task("market_history"):
                 try:
                     errors.extend(run_task("market_history", refresh_configured_market_history))
                     tasks.append("market-history")
                 except Exception as exc:
                     errors.append(f"market-history: {exc}")
-            if "long_history" in flags:
+            if due_task("long_history"):
                 try:
                     result = run_task("long_history", refresh_long_history)
                     errors.extend(result["errors"])
                     tasks.append(f"long-history:{result['checked']}")
                 except Exception as exc:
                     errors.append(f"long-history: {exc}")
-            if "daily_archive" in flags:
+            if due_task("daily_archive"):
                 try:
                     result = run_task("daily_archive", refresh_daily_archive)
                     errors.extend(result["errors"])
                     tasks.append(f"daily-archive:{result['inserted']}")
                 except Exception as exc:
                     errors.append(f"daily-archive: {exc}")
-            if 'monthly_archives' in flags:
+            if due_task("monthly_archives"):
                 try:
                     result = run_task('monthly_archives', refresh_monthly_archives)
                     tasks.append(f"monthly-archives:{result['checked']}")
                     errors.extend(result['errors'])
                 except Exception as exc:
                     errors.append(f'monthly-archives: {exc}')
-            if "fx_history" in flags:
+            if due_task("fx_history"):
                 try:
                     rows = run_task("fx_history", refresh_configured_fx_history)
                     tasks.append(f"fx-history:{rows}")
                 except Exception as exc:
                     errors.append(f"fx-history: {exc}")
-            if "fund_purchase" in flags:
+            if due_task("fund_purchase"):
                 try:
                     run_task("fund_purchase", prewarm_purchase_status_cache)
                     tasks.append("fund-purchase")
                 except Exception as exc:
                     errors.append(f"fund-purchase: {exc}")
-            if "fund_holdings" in flags:
+            if due_task("fund_holdings"):
                 try:
                     result = run_task("fund_holdings", refresh_latest_fund_holdings)
                     tasks.append(f"fund-holdings:{result['updated']}/{result['checked']}")
                     errors.extend(f"fund-holdings: {error}" for error in result["errors"])
-                    if result.get("changedCodes"):
+                    if result.get("changedCodes") and not stop_event.is_set():
                         profile_result = run_task("fund_profiles", refresh_fund_profiles, result["changedCodes"], force_refresh=True)
                         tasks.append(f"fund-profiles:{profile_result['updated']}/{profile_result['checked']}")
                         errors.extend(f"fund-profiles: {error}" for error in profile_result["errors"])
                 except Exception as exc:
                     errors.append(f"fund-holdings: {exc}")
-            if "fund_profiles" in flags:
+            if due_task("fund_profiles"):
                 try:
                     result = run_task("fund_profiles", refresh_fund_profiles)
                     tasks.append(f"fund-profiles:{result['updated']}/{result['checked']}")
                     errors.extend(f"fund-profiles: {error}" for error in result["errors"])
                 except Exception as exc:
                     errors.append(f"fund-profiles: {exc}")
-            if "fund_history_full" in flags:
+            if due_task("fund_history_full"):
                 try:
                     errors.extend(run_task("fund_history_full", refresh_configured_fund_history))
                     prewarm_response_cache()
                     tasks.append("fund-history-full")
                 except Exception as exc:
                     errors.append(f"fund-history-full: {exc}")
-            if "valuation_history" in flags:
+            if due_task("valuation_history"):
                 try:
                     result = run_task("valuation_history", refresh_fund_valuation_histories)
                     tasks.append(
@@ -293,7 +309,7 @@ def main() -> None:
                     errors.extend(f"valuation-history: {error}" for error in result["errors"])
                 except Exception as exc:
                     errors.append(f"valuation-history: {exc}")
-            if "backup" in flags and os.environ.get("FUND_VALUATION_AUTO_BACKUP", "0") == "1":
+            if due_task("backup") and os.environ.get("FUND_VALUATION_AUTO_BACKUP", "0") == "1":
                 try:
                     configured_backup_dir = os.environ.get("FUND_VALUATION_BACKUP_DIR", "").strip()
                     backup = run_task("backup", ensure_recent_backup,
@@ -307,7 +323,7 @@ def main() -> None:
                         tasks.append("backup")
                 except Exception as exc:
                     errors.append(f"backup: {exc}")
-            if "cleanup" in flags:
+            if due_task("cleanup"):
                 try:
                     run_task("cleanup", optimize_database,
                         DB_PATH,
@@ -318,23 +334,22 @@ def main() -> None:
                     tasks.append("cleanup")
                 except Exception as exc:
                     errors.append(f"cleanup: {exc}")
-            if "valuation_quality" in flags:
+            if due_task("valuation_quality"):
                 try:
                     report = run_task("valuation_quality", valuation_quality_report, DB_PATH)
                     store_dashboard_snapshot(report, "valuation-quality")
                     tasks.append("valuation-quality")
                 except Exception as exc:
                     errors.append(f"valuation-quality: {exc}")
-            state = background_refresh_state_snapshot()
             updates = {
                 "lastRunAt": now_ms(),
-                "runCount": int(state.get("runCount", 0) or 0) + 1,
             }
             if errors:
                 updates.update({"lastErrorAt": now_ms(), "lastError": "; ".join(errors[:5])[:480]})
             else:
                 updates.update({"lastSuccessAt": now_ms(), "lastError": ""})
-            coordinate_worker(lambda: mark_background_refresh(owner, **updates), stop_event)
+            if tasks or errors:
+                coordinate_worker(lambda: mark_background_refresh(owner, increment=True, **updates), stop_event)
         elapsed = time.monotonic() - started
         if tasks:
             print(f"Maintenance tasks {','.join(tasks)} completed in {elapsed:.1f}s", flush=True)
@@ -344,12 +359,18 @@ def main() -> None:
     maintenance_queue = CoalescingMaintenanceQueue(run_maintenance)
 
     with app.app_context():
-        # Publish existing history before slow startup backfills are enqueued.
-        run_task('return_summaries', publish_return_summaries, limit=200)
         try:
             while not stop_event.is_set():
                 started = time.monotonic()
                 acquired = coordinate_worker(lambda: claim_background_job(owner, lease_seconds=180), stop_event)
+                if acquired and not initialized:
+                    repair_stored_holding_identities()
+                    run_task('return_summaries', publish_return_summaries, limit=200)
+                    initialized = True
+                year = datetime.now(ZoneInfo("Asia/Shanghai")).year
+                if acquired and seeded_year != year:
+                    ensure_market_calendar_seeded()
+                    seeded_year = year
                 tasks: list[str] = []
                 errors: list[str] = []
                 current = time.monotonic()
@@ -392,7 +413,7 @@ def main() -> None:
                 if acquired and current >= due['public_status']:
                     try:
                         run_task('public_status', publish_public_status_snapshot)
-                        store_dashboard_snapshot(public_data_health(build_data_health_payload()), 'data-health-public')
+                        publish_data_health()
                         tasks.append('public-status')
                     except Exception as exc:
                         errors.append(f'public-status: {exc}')
@@ -432,14 +453,12 @@ def main() -> None:
                 prune_in_memory_caches()
                 elapsed = time.monotonic() - started
                 if acquired and tasks:
-                    state = background_refresh_state_snapshot()
-                    run_count = int(state.get("runCount", 0) or 0) + 1
-                    updates = {"lastRunAt": now_ms(), "runCount": run_count}
+                    updates = {"lastRunAt": now_ms()}
                     if errors:
                         updates.update({"lastErrorAt": now_ms(), "lastError": "; ".join(errors[:5])[:480]})
                     else:
                         updates.update({"lastSuccessAt": now_ms(), "lastError": ""})
-                    coordinate_worker(lambda: mark_background_refresh(owner, **updates), stop_event)
+                    coordinate_worker(lambda: mark_background_refresh(owner, increment=True, **updates), stop_event)
                     print(f"Worker tasks {','.join(tasks)} completed in {elapsed:.1f}s", flush=True)
                     if errors:
                         print(f"Worker errors: {'; '.join(errors[:5])}", flush=True)
@@ -453,8 +472,11 @@ def main() -> None:
         except KeyboardInterrupt:
             print("Refresh worker stopped", flush=True)
         finally:
-            maintenance_queue.join()
-            coordinate_worker(lambda: release_background_job(owner))
+            stop_event.set()
+            if maintenance_queue.join(timeout=45):
+                coordinate_worker(lambda: release_background_job(owner))
+            else:
+                print("Maintenance still stopping; retaining lease until expiry", flush=True)
 
 
 if __name__ == "__main__":

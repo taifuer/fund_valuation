@@ -192,8 +192,13 @@ test('mobile pages keep wide data tables inside local scrollers', async ({ page 
 });
 
 test('market metadata has balanced spacing without a global loading banner', async ({ page }) => {
+  await page.route('**/api/dashboard?*', route => route.fulfill({json: {
+    ...dashboardPayload(3200, Date.now()),
+    fxText: 'var hq_str_fx_susdcny="09:30:00,7.1,7.1,7.0,0,0,0,0,0,0,0,2026-11-27";',
+  }}));
   for (const path of ['/']) {
     await page.goto(path);
+    await expect(page.getByRole('button').filter({hasText: '上证指数'}).first()).toContainText('3,200');
     await expect(page.getByText(/北京时间/)).toBeVisible();
     const selector = path === '/' ? '[class*="_sectionToggle_"]'
       : path === '/funds' ? '[class*="_fundToolbar_"]' : '[aria-label="走势分析视图"]';
@@ -215,6 +220,15 @@ test('market metadata has balanced spacing without a global loading banner', asy
     await expect(page.locator('[class*="_statusMessage_"]')).toHaveCount(0);
     expect(geometry.overflow, `${path} overflow`).toBeLessThanOrEqual(1);
   }
+});
+
+test('an empty overview snapshot is visible as unavailable, not a fabricated price', async ({page}) => {
+  await page.route('**/api/dashboard?*', route => route.fulfill({json: {schemaVersion: 1, quotes: {}, fxText: '', marketStates: {}}}));
+  await page.goto('/');
+  await expect(page.getByRole('alert').filter({hasText: '概览行情快照暂不可用'})).toBeVisible();
+  const card = page.locator('[class*="_card_"]').filter({has: page.getByText('上证指数', {exact: true})});
+  await expect(card).toContainText('无行情');
+  await expect(card.locator('[class*="_price_"]')).toHaveText('--');
 });
 
 test('analysis, fund and company headings share their type and page inset without the global market strip', async ({ page }, testInfo) => {

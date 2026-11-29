@@ -1,22 +1,16 @@
 from __future__ import annotations
 
 import re
+import math
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
+from .performance import finite_number as number
 
 
 LINE_RE = re.compile(r'^var\s+hq_str_(\w+)="([^"]*)"')
 DATE_RE = re.compile(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 TIME_RE = re.compile(r"^\d{1,2}:\d{2}(?::\d{2})?$")
-
-
-def number(value: Any) -> float | None:
-    try:
-        result = float(value)
-    except (TypeError, ValueError):
-        return None
-    return result
 
 
 def beijing_datetime(captured_at: int) -> str:
@@ -56,11 +50,14 @@ def us_extended_datetime(raw: str, fallback_year: str) -> tuple[str, str | None]
         return "", None
     months = {name: index for index, name in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), start=1)}
     month = months.get(match.group(1))
-    if month is None:
+    if month is None or not 1 <= int(match.group(3)) <= 12:
         return "", None
     hour = int(match.group(3)) % 12 + (12 if match.group(5) == "PM" else 0)
     offset = "-04:00" if match.group(6) == "EDT" else "-05:00"
-    local = datetime.fromisoformat(f"{fallback_year}-{month:02d}-{int(match.group(2)):02d}T{hour:02d}:{match.group(4)}:00{offset}")
+    try:
+        local = datetime.fromisoformat(f"{fallback_year}-{month:02d}-{int(match.group(2)):02d}T{hour:02d}:{match.group(4)}:00{offset}")
+    except ValueError:
+        return "", None
     session = "pre" if hour * 60 + int(match.group(4)) < 570 else "post" if hour >= 16 else None
     return local.astimezone(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M:%S"), session
 
@@ -140,7 +137,7 @@ def normalize_quote_line(symbol: str, line: str, captured_at: int) -> dict[str, 
         date, _ = dated_field(fields)
         quote_time = combine_date_time(date, fields[0])
 
-    if price is None or price <= 0 or previous_close is None or previous_close <= 0:
+    if price is None or price <= 0 or previous_close is None or not math.isfinite(previous_close) or previous_close <= 0:
         return None
     if change_percent is None:
         change_percent = (price - previous_close) / previous_close * 100
@@ -171,14 +168,14 @@ def normalize_quote_line(symbol: str, line: str, captured_at: int) -> dict[str, 
     }
 
 
-def normalize_quote_text(text: str, captured_at: int) -> dict[str, dict[str, Any]]:
+def normalize_quote_text(text: str, captured_at: int, captured_times: dict[str, int] | None = None) -> dict[str, dict[str, Any]]:
     records: dict[str, dict[str, Any]] = {}
     for line in text.splitlines():
         match = LINE_RE.match(line.strip())
         if not match:
             continue
         symbol = match.group(1)
-        record = normalize_quote_line(symbol, line, captured_at)
+        record = normalize_quote_line(symbol, line, (captured_times or {}).get(symbol, captured_at))
         if record:
             records[symbol] = record
     return records

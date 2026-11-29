@@ -41,17 +41,21 @@ class FakeResponse:
 class ServerDataRefreshTests(unittest.TestCase):
     def test_public_reads_and_unauthorized_refresh_do_not_fetch_upstream(self):
         from contextlib import ExitStack
-        paths = ['/api/sina?list=sh000001', '/api/dashboard?symbols=sh000001&currencies=USD',
+        paths = ['/api/sina?list=sh000001,int_nikkei,b_TWSE', '/api/dashboard?symbols=sh000001,int_nikkei,b_TWSE&currencies=USD',
+                 '/api/overview?symbols=int_nikkei,b_TWSE&currencies=USD&fundCodes=017436',
                  '/api/marketstates?symbols=sh000001', '/api/fundnav?codes=017436',
                  '/api/fundhistory?codes=017436', '/api/fundholdings?codes=017436',
                  '/api/fundprofiles?codes=017436', '/api/fundpurchase?codes=017436',
                  '/api/markethistory?source=sina-cn&symbol=sh000001']
         with ExitStack() as stack:
             stack.enter_context(patch.dict(os.environ, {'FUND_VALUATION_ENABLE_FUND_MANAGEMENT': '0'}))
-            for function in ('fetch_upstream', 'fetch_market_history_payload', 'fetch_market_quote_text',
+            blocked = []
+            for function in ('ensure_market_calendar_seeded', 'append_eastmoney_global_quotes', 'store_fx_daily_history',
+                             'store_quote_snapshots', 'fetch_upstream', 'fetch_market_history_payload', 'fetch_market_quote_text',
                              'refresh_fund_profiles', 'schedule_fund_profile_refresh', 'fetch_fund_nav_payload',
                              'fetch_and_store_fund_history', 'fetch_and_store_purchase_status'):
-                stack.enter_context(patch.object(server, function, side_effect=AssertionError('Public request must not fetch')))
+                blocked.append(stack.enter_context(patch.object(server, function, side_effect=AssertionError(function))))
+            server.cache_put('sina:fx_susdcny', 'fixture', 200, 'text/plain', b'cached-fx')
             client = server.app.test_client()
             for path in paths:
                 with self.subTest(path=path):
@@ -60,6 +64,46 @@ class ServerDataRefreshTests(unittest.TestCase):
                     self.assertEqual(denied.status_code, 403)
                     self.assertEqual(denied.headers['Cache-Control'], 'no-store')
             self.assertEqual(client.get('/api/marketstates?symbols=sh000001&now=2026-01-01').status_code, 403)
+            for forbidden in blocked:
+                forbidden.assert_not_called()
+
+    def test_invalid_upstream_body_does_not_overwrite_valid_eastmoney_cache(self):
+        key = 'eastmoney-global:test'
+        good = b'{"data":{"f43":7000000,"f169":100,"f170":1,"f86":1795000000}}'
+        server.cache_put(key, 'fixture', 200, 'application/json', good)
+        for bad in (b'<html>unavailable</html>', b'{"data":null}', b'{"data":{"f43":"-"}}'):
+            with self.subTest(body=bad), patch.object(server, 'fetch_eastmoney_body', return_value=(bad, 200, 'text/plain')):
+                result = server.fetch_eastmoney_json('fixture', cache_key=key, kind='eastmoney-global', ttl_seconds=0)
+                self.assertEqual(result, json.loads(good))
+                self.assertIsNone(server.fetch_eastmoney_json('fixture', cache_key=key, kind='eastmoney-global', ttl_seconds=0, allow_stale_cache=False))
+                self.assertEqual(server.cache_any(key)[2], good)
+
+    def test_previous_quote_retains_capture_time_after_invalid_tick(self):
+        symbol = 'int_nikkei'
+        day = datetime.fromisoformat('2026-11-25T12:15:00+08:00')
+        line = 'var hq_str_int_nikkei="Nikkei,70000,100,0.14,2026-11-25,12:15:00";'
+        bad = 'var hq_str_int_nikkei="Nikkei,NaN,100,0.14";'
+        for text, stamp in ((line, day), (bad, day), (bad, day + timedelta(hours=1))):
+            server.store_quote_snapshots(text, text, [symbol], {}, stamp)
+        payload = server.build_dashboard_payload([symbol], [], '', allow_upstream=False)
+        self.assertEqual(payload['quotes'][symbol]['fetchedAt'], int(day.timestamp() * 1000))
+        self.assertEqual(payload['quotes'][symbol]['price'], 70000)
+        server.store_dashboard_snapshot(payload)
+        with self.assertRaises(ValueError):
+            server.store_dashboard_snapshot({'price': float('nan')})
+        self.assertEqual(server.read_dashboard_snapshot()['quotes'][symbol]['price'], 70000)
+
+    def test_late_worker_cannot_reclaim_status_and_diagnostics_read_worker_snapshot(self):
+        self.assertTrue(server.claim_background_job('old'))
+        self.assertTrue(server.release_background_job('old'))
+        self.assertTrue(server.claim_background_job('new'))
+        self.assertFalse(server.mark_background_refresh('old', increment=True, lastError='late'))
+        self.assertTrue(server.mark_background_refresh('new', increment=True, lastSuccessAt=123))
+        self.assertEqual(server.background_refresh_state_snapshot()['runCount'], 1)
+        server.store_dashboard_snapshot({'upstream': {'total': 42}, 'updatedAt': 123}, 'data-health-worker')
+        with patch.object(server, 'build_data_health_payload', side_effect=AssertionError('Web process is not the worker')):
+            result = self.maintenance_client().get('/api/diagnostics/quotes').get_json()
+        self.assertEqual(result['dataHealth']['upstream']['total'], 42)
 
     def test_proxy_client_identity_is_trusted_right_to_left(self):
         with patch.dict(os.environ, {'FUND_VALUATION_TRUSTED_PROXIES': '127.0.0.1/32,172.18.0.0/16'}):
@@ -208,7 +252,6 @@ class ServerDataRefreshTests(unittest.TestCase):
                 DELETE FROM market_history;
                 DELETE FROM market_history_sync;
                 DELETE FROM index_history_provenance;
-                DELETE FROM market_calendar;
                 DELETE FROM stock_daily_history;
                 DELETE FROM stock_price_basis;
                 DELETE FROM worker_task_status;
@@ -1821,7 +1864,7 @@ class ServerDataRefreshTests(unittest.TestCase):
         with sqlite3.connect(server.DB_PATH) as conn:
             conn.execute(
                 """
-                INSERT INTO market_calendar(market, date, status, sessions, timezone, source, fetched_at)
+                INSERT OR REPLACE INTO market_calendar(market, date, status, sessions, timezone, source, fetched_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 ("kr", "2026-07-17", "open", '[["09:00", "15:30"]]', "Asia/Seoul", "stale", 1),

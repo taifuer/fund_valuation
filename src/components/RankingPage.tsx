@@ -303,6 +303,7 @@ export default function RankingPage({
   const tableRef = useRef<HTMLElement>(null);
   const gesture = useRef<{ x: number; y: number; scrollLeft: number; moved: boolean } | null>(null);
   const refreshTick = useMarketReturnRefreshTick();
+  const handledRefresh = useRef(refreshTick);
   const [quoteClock, setQuoteClock] = useState(Date.now);
   const shouldLoadFunds = category === 'fund';
   const fundData = useFundReturnData(funds, shouldLoadFunds);
@@ -334,13 +335,15 @@ export default function RankingPage({
 
   useEffect(() => {
     let cancelled = false;
+    const force = refreshTick !== handledRefresh.current;
+    handledRefresh.current = refreshTick;
     async function loadReturns() {
       if (selectedMarketConfigs.length === 0) {
         setReturnsLoading(false);
         return;
       }
       setReturnsLoading(true);
-      const summaries = await fetchMarketReturnSummaries(selectedMarketConfigs, { force: refreshTick > 0 });
+      const summaries = await fetchMarketReturnSummaries(selectedMarketConfigs, { force });
       if (!cancelled) {
         setMarketReturns((prev) => new Map([...prev, ...summaries]));
         setReturnsLoading(false);

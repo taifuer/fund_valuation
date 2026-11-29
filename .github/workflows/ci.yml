@@ -44,6 +44,7 @@ jobs:
       - run: npm ci
       - run: npm run test:unit
       - run: npm run test:frontend
+      - run: npm run data:companies:audit
       - run: npm run build
 
   e2e:
@@ -99,6 +100,10 @@ jobs:
           curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:18080/api/health
           curl --fail http://127.0.0.1:18080/api/ready | grep -q '"ready":true'
           curl --fail http://127.0.0.1:18080/api/meta | grep -q '"dashboardSchemaVersion":1'
+          docker compose run --rm --no-deps worker python -c 'from backend.worker import publish_data_health; publish_data_health()'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/diagnostics/quotes)" = 403
+          curl --fail --silent -H "X-Diagnostics-Token: ${FUND_VALUATION_DIAGNOSTICS_TOKEN}" http://127.0.0.1:18080/api/diagnostics/quotes |
+            python3 -c 'import json,sys; assert json.load(sys.stdin)["dataHealth"]["updatedAt"] > 0'
           curl --fail http://127.0.0.1:18080/risk | grep -q '<div id="root"></div>'
           curl --fail --silent http://127.0.0.1:18080/brand-mark.png | cmp --silent - public/brand-mark.png
           docker compose --profile tools run --rm db-tools | grep -q '"integrity": "ok"'

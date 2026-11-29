@@ -63,7 +63,7 @@ const MARKETS: Record<string, MarketCalendar> = {
       { start: [13, 0], end: [15, 0] },
     ],
     holidays: (year) => holidaysFor('cn', year),
-    halfDays: () => ({}),
+    halfDays: (year) => halfDaysFor('cn', year),
   },
   hk: {
     timezone: 'Asia/Hong_Kong',
@@ -87,19 +87,19 @@ const MARKETS: Record<string, MarketCalendar> = {
       { start: [12, 30], end: [15, 30] },
     ],
     holidays: (year) => holidaysFor('jp', year),
-    halfDays: () => ({}),
+    halfDays: (year) => halfDaysFor('jp', year),
   },
   kr: {
     timezone: 'Asia/Seoul',
     sessions: [{ start: [9, 0], end: [15, 30] }],
     holidays: (year) => holidaysFor('kr', year),
-    halfDays: () => ({}),
+    halfDays: (year) => halfDaysFor('kr', year),
   },
   tw: {
     timezone: 'Asia/Taipei',
     sessions: [{ start: [9, 0], end: [13, 30] }],
     holidays: (year) => holidaysFor('tw', year),
-    halfDays: () => ({}),
+    halfDays: (year) => halfDaysFor('tw', year),
   },
 };
 
@@ -371,8 +371,10 @@ export function getMarketState(sinaSymbol: string, now = new Date()): MarketStat
     const calendar = FUTURES_MARKETS[key];
     const local = zonedNow(calendar.timezone, now);
     if (isInFuturesSession(calendar, local)) return 'live';
-    if (isWeekend(local.weekday)) return 'weekend';
-    if (calendar.holidays(local.date.slice(0, 4)).has(local.date)) return 'holiday';
+    const beijing = zonedNow('Asia/Shanghai', now);
+    const statusDay = local.date > beijing.date ? beijing : local;
+    if (isWeekend(statusDay.weekday)) return 'weekend';
+    if (calendar.holidays(statusDay.date.slice(0, 4)).has(statusDay.date)) return 'holiday';
     return 'closed';
   }
 

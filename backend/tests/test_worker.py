@@ -71,6 +71,7 @@ class WorkerSchedulingTests(unittest.TestCase):
         queue = CoalescingMaintenanceQueue(handler)
         queue.submit({"first"})
         self.assertTrue(started.wait(timeout=2))
+        self.assertFalse(queue.join(timeout=0.01))
         queue.submit({"second"})
         release.set()
         queue.join()

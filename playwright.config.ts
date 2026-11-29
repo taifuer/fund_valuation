@@ -36,7 +36,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `VITE_API_BASE_URL=${backendURL} npm run build && python3 scripts/serve_spa.py --host 127.0.0.1 --port ${frontendPort}`,
+      command: `VITE_API_BASE_URL=${backendURL} npm run build -- --outDir test-results/dist && python3 scripts/serve_spa.py --directory test-results/dist --host 127.0.0.1 --port ${frontendPort}`,
       url: frontendURL,
       reuseExistingServer: false,
       timeout: 60_000,

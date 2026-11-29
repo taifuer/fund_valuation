@@ -79,7 +79,10 @@ export function deriveHalfYear(pointsToCombine: readonly CompanyFundamentalPoint
   return result;
 }
 
-export function companySeries(companyData: CompanyFundamentals, frequency: 'annual' | 'half' | 'quarterly') {
+type Frequency = 'annual' | 'half' | 'quarterly';
+const seriesCache = new WeakMap<CompanyFundamentals, Map<Frequency, CompanyFundamentalPoint[]>>();
+
+function buildCompanySeries(companyData: CompanyFundamentals, frequency: Frequency) {
   const attach = (points: readonly CompanyFundamentalPoint[]) => withCompanyMarketCaps(points, companyMarketCaps[companyData.id] ?? []);
   if (frequency === 'annual') return attach(companyData.annual);
   if (frequency === 'quarterly') return attach(companyData.quarterly);
@@ -90,4 +93,14 @@ export function companySeries(companyData: CompanyFundamentals, frequency: 'annu
   return attach([...byPeriod.values()].sort((left, right) => (
     left.periodEnd.localeCompare(right.periodEnd) || left.period.localeCompare(right.period)
   )));
+}
+
+export function companySeries(company: CompanyFundamentals, frequency: Frequency) {
+  let series = seriesCache.get(company);
+  if (!series) { series = new Map(); seriesCache.set(company, series); }
+  const existing = series.get(frequency);
+  if (existing) return existing;
+  const result = buildCompanySeries(company, frequency);
+  series.set(frequency, result);
+  return result;
 }

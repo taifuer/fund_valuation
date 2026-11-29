@@ -5,5 +5,13 @@ dist
 data
 .env*
 demo
+test-results
+tests
+docs
+.github
+.agents
+.aws
+.claude
+.codex
 *.pyc
 __pycache__

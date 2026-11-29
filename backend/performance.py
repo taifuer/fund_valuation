@@ -28,7 +28,7 @@ def finite_number(value: Any) -> float | None:
         return None
     try:
         number = float(value)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return None
     return number if math.isfinite(number) else None
 

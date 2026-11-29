@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-const outDir = join(tmpdir(), 'fund-valuation-frontend-tests');
-await mkdir(outDir, { recursive: true });
+const outDir = await mkdtemp(join(tmpdir(), 'fund-valuation-frontend-tests-'));
+process.once('exit', () => rmSync(outDir, { recursive: true, force: true }));
 
 async function importTsModule(relativePath, name, replacements = {}) {
   const sourcePath = new URL(relativePath, import.meta.url);
@@ -81,6 +82,7 @@ const {
   POLL_INTERVAL_FUTURES_MS,
   POLL_INTERVAL_LIVE_MS,
   pickPollInterval,
+  getMarketState,
 } = await importTsModule('../src/marketHours.ts', 'marketHours', {
   "from '../config/holidays.json';": `from '${pathToFileURL(holidaysPath).href}';`,
 });
@@ -94,6 +96,11 @@ const now = Date.parse('2026-06-25T19:00:00+08:00');
 
 assert.equal(POLL_INTERVAL_CLOSED_MS, 15 * 60_000);
 assert.equal(POLL_INTERVAL_FUTURES_MS, 2 * 60_000);
+assert.equal(getMarketState('b_TWSE', new Date('2026-12-25T10:00:00+08:00')), 'holiday');
+assert.equal(getMarketState('hkHSI', new Date('2027-02-05T13:00:00+08:00')), 'closed');
+assert.equal(getMarketState('b_TWSE', new Date('2027-02-03T10:00:00+08:00')), 'holiday');
+assert.equal(getMarketState('b_KOSPI', new Date('2027-01-01T10:00:00+08:00')), 'holiday');
+assert.equal(getMarketState('hf_NK', new Date('2027-01-01T23:30:00+08:00')), 'holiday');
 
 {
   const documentListeners = new Map();
@@ -125,6 +132,9 @@ assert.equal(POLL_INTERVAL_FUTURES_MS, 2 * 60_000);
   documentListeners.get('visibilitychange')();
   await Promise.resolve();
   await Promise.resolve();
+  assert.equal(calls, 1);
+  assert.equal(timers.size, 1);
+  windowListeners.get('focus')();
   assert.equal(calls, 1);
   assert.equal(timers.size, 1);
   stop();

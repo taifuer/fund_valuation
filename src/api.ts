@@ -542,7 +542,7 @@ function dashboardStorageKey(cacheKey: string): string {
   return `fund_valuation:dashboard:v1:${hash >>> 0}`;
 }
 
-function readStoredDashboard(cacheKey: string): Record<string, unknown> | null {
+function readStoredDashboard(cacheKey: string): { payload: Record<string, unknown>; savedAt: number } | null {
   try {
     const raw = window.localStorage.getItem(dashboardStorageKey(cacheKey));
     if (!raw) return null;
@@ -552,7 +552,7 @@ function readStoredDashboard(cacheKey: string): Record<string, unknown> | null {
     if (!payload || !Number.isFinite(savedAt) || Date.now() - savedAt > DASHBOARD_BROWSER_CACHE_TTL_MS) {
       return null;
     }
-    return payload;
+    return { payload, savedAt };
   } catch {
     return null;
   }
@@ -611,7 +611,6 @@ export function parseDashboardSnapshotPayload(
         regularChangePercent: Number.isFinite(Number(raw.regularChangePercent)) ? Number(raw.regularChangePercent) : undefined,
         regularTime: raw.regularTime ? String(raw.regularTime) : undefined,
       };
-      quoteCache.set(symbol, quote);
       quotes.set(symbol, quote);
     }
   }
@@ -619,7 +618,6 @@ export function parseDashboardSnapshotPayload(
   for (const line of String(json.quotesText ?? '').split('\n')) {
     const parsed = parseSinaVar(line.trim(), fetchedAt);
     if (parsed && !quotes.has(parsed.symbol)) {
-      quoteCache.set(parsed.symbol, parsed.data);
       quotes.set(parsed.symbol, parsed.data);
     }
   }
@@ -627,7 +625,6 @@ export function parseDashboardSnapshotPayload(
   for (const line of String(json.fxText ?? '').split('\n')) {
     const parsed = parseSinaFx(line.trim(), fetchedAt);
     if (parsed) {
-      fxRateCache.set(parsed.currency, parsed);
       fxRates.set(parsed.currency, parsed);
     }
   }
@@ -651,34 +648,43 @@ export async function fetchDashboardSnapshot(
   const pending = dashboardSnapshotPending.get(cacheKey);
   if (pending) return pending;
 
-  const stored = readStoredDashboard(cacheKey);
-  const storedSnapshot = stored
-    ? parseDashboardSnapshotPayload(stored, uniqueSymbols, Date.now())
-    : null;
-
-  const request = (async () => {
+  const fallback = () => {
+    const stored = readStoredDashboard(cacheKey);
+    return stored ? parseDashboardSnapshotPayload(stored.payload, uniqueSymbols, Number(stored.payload.generatedAt) || stored.savedAt) : null;
+  };
+  const pendingRequest = (async () => {
     const params = new URLSearchParams({
       symbols: uniqueSymbols.join(','),
       currencies: uniqueCurrencies.join(','),
     });
-    const requestSnapshot = async (refresh = false): Promise<DashboardSnapshot | null> => {
-      if (refresh) params.set('refresh', '1');
-      const res = await fetchWithTimeout(apiUrl(`/api/dashboard?${params.toString()}`));
-      if (!res.ok) return null;
-      const json = await res.json();
-      storeDashboard(cacheKey, json);
-      return parseDashboardSnapshotPayload(json, uniqueSymbols, Date.now());
-    };
-
-    const snapshot = await requestSnapshot();
-    if (!snapshot) return storedSnapshot;
+    const res = await fetchWithTimeout(apiUrl(`/api/dashboard?${params.toString()}`));
+    if (!res.ok) return fallback();
+    const json = asObject(await res.json());
+    if (!json) return fallback();
+    const snapshot = parseDashboardSnapshotPayload(json, uniqueSymbols, Number(json.generatedAt) || Date.now());
+    const hasQuotes = !uniqueSymbols.length || snapshot.quotes.size > 0;
+    const hasFx = !uniqueCurrencies.length || uniqueCurrencies.some(currency => snapshot.fxRates.has(currency));
+    if (hasQuotes && hasFx) storeDashboard(cacheKey, json);
+    else {
+      const last = fallback();
+      if (last && !hasQuotes) snapshot.quotes = last.quotes;
+      if (last && !hasFx) snapshot.fxRates = last.fxRates;
+      if (last && !hasQuotes && !snapshot.marketStates.size) snapshot.marketStates = last.marketStates;
+      if (last && !hasQuotes && (!uniqueCurrencies.length || !hasFx)) return last;
+    }
+    for (const [symbol, quote] of snapshot.quotes) {
+      if (quote.fetchedAt >= (quoteCache.get(symbol)?.fetchedAt ?? 0)) quoteCache.set(symbol, quote);
+    }
+    for (const [currency, rate] of snapshot.fxRates) {
+      if (rate.fetchedAt >= (fxRateCache.get(currency)?.fetchedAt ?? 0)) fxRateCache.set(currency, rate);
+    }
     return snapshot;
-  })().catch(() => storedSnapshot).finally(() => {
+  })().catch(fallback).finally(() => {
     dashboardSnapshotPending.delete(cacheKey);
   });
 
-  dashboardSnapshotPending.set(cacheKey, request);
-  return request;
+  dashboardSnapshotPending.set(cacheKey, pendingRequest);
+  return pendingRequest;
 }
 
 export async function fetchDataHealth(): Promise<DataHealth | null> {
@@ -717,12 +723,12 @@ export async function verifyFundManagementToken(token: string): Promise<boolean>
     cache: 'no-store',
     headers: { 'X-Fund-Management-Token': token.trim() },
   });
-  return res.ok;
+  return res.ok && (await res.json()).ok === true;
 }
 
 export async function fetchSystemStatus(): Promise<SystemStatus> {
   try {
-    const res = await request(apiUrl('/api/status'), { cache: 'no-store' });
+    const res = await request(apiUrl('/api/status'), { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
     return {

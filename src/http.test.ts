@@ -27,4 +27,14 @@ describe('HTTP deadline', () => {
     expect(await response.json()).toEqual({value:1});
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('releases the caller listener when a successful response body is never consumed', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')));
+    const controller = new AbortController();
+    const remove = vi.spyOn(controller.signal, 'removeEventListener');
+    expect((await request('/test', {signal:controller.signal}, 50)).ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

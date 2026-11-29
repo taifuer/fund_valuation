@@ -4,11 +4,13 @@ export async function request(url: string, init: RequestInit = {}, timeoutMs = 8
   let rejectDeadline: (reason: unknown) => void = () => {};
   const deadline = new Promise<never>((_, reject) => { rejectDeadline = reject; });
   const cancel = () => {
+    cleanup();
     const error = new DOMException('Request cancelled', 'AbortError');
     controller.abort(error);
     rejectDeadline(error);
   };
   const timer = window.setTimeout(() => {
+    cleanup();
     const error = new DOMException('Request timed out', 'TimeoutError');
     controller.abort(error);
     rejectDeadline(error);

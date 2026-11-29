@@ -2,6 +2,28 @@
   "_comment": "Market holiday & half-day calendar, shared by backend (server.py) and frontend (marketHours.ts). Add a new year block before the year rolls over. Unknown years degrade to weekend-only detection. Half-day sessions override the market's regular sessions for that date (format 'HH:MM').",
   "years": {
     "2027": {
+      "cn": {
+        "coverage": "partial",
+        "sourceUrl": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+        "holidays": ["2027-01-01"],
+        "halfDays": {}
+      },
+      "kr": {
+        "coverage": "partial",
+        "sourceUrl": "https://kind.krx.co.kr/external/dst/notice/11637/%5B%ED%95%9C%EA%B5%AD%EA%B1%B0%EB%9E%98%EC%86%8C%5D%202026%EB%85%84%20%EC%98%AC%EB%B9%BC%EB%AF%B8%EA%B3%B5%EC%8B%9C%20%EC%95%88%EB%82%B4.pdf",
+        "holidays": ["2027-01-01"],
+        "halfDays": {}
+      },
+      "hk": {
+        "sourceUrl": "https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2026/cc_SEHK_CT_077_2026.pdf",
+        "holidays": ["2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-03-29", "2027-04-05", "2027-05-13", "2027-06-09", "2027-07-01", "2027-09-16", "2027-10-01", "2027-10-08", "2027-12-27"],
+        "halfDays": {"2027-02-05": [["09:30", "12:10"]], "2027-12-24": [["09:30", "12:10"]], "2027-12-31": [["09:30", "12:10"]]}
+      },
+      "tw": {
+        "sourceUrl": "https://www.twse.com.tw/holidaySchedule/holidaySchedule?response=json&date=20270101",
+        "holidays": ["2027-01-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-03-01", "2027-04-05", "2027-04-06", "2027-04-30", "2027-06-09", "2027-09-15", "2027-09-28", "2027-10-11", "2027-10-25", "2027-12-24", "2027-12-31"],
+        "halfDays": {}
+      },
       "us": {
         "sourceUrl": "https://www.nyse.com/trade/hours-calendars",
         "holidays": ["2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"],
@@ -15,8 +37,9 @@
     },
     "2026": {
       "cn": {
+        "sourceUrl": "https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20251222_10802510.shtml",
         "holidays": [
-          "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
+          "2026-01-01", "2026-01-02", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-23",
           "2026-04-06", "2026-05-01", "2026-05-04", "2026-05-05", "2026-06-19",
           "2026-09-25", "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07"
         ],
@@ -61,10 +84,11 @@
         "halfDays": {}
       },
       "tw": {
+        "sourceUrl": "https://www.twse.com.tw/holidaySchedule/holidaySchedule?response=json&date=20260101",
         "holidays": [
-          "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
+          "2026-01-01", "2026-02-12", "2026-02-13", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
           "2026-02-27", "2026-04-03", "2026-04-06", "2026-05-01", "2026-06-19",
-          "2026-09-25", "2026-10-09"
+          "2026-09-25", "2026-09-28", "2026-10-09", "2026-10-26", "2026-12-25"
         ],
         "halfDays": {}
       }

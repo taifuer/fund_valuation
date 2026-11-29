@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import sqlite3
+import time
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 import os
 import zlib
@@ -297,11 +300,24 @@ def decode_cache_body(body: bytes) -> bytes:
         raise ValueError("Invalid compressed response cache body") from exc
 
 
-def get_conn(path: Path | None = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or DB_PATH, timeout=5.0)
-    conn.execute("PRAGMA busy_timeout = 5000")
-    conn.execute("PRAGMA synchronous = NORMAL")
-    return conn
+@contextmanager
+def get_conn(path: Path | None = None) -> Iterator[sqlite3.Connection]:
+    with closing(sqlite3.connect(path or DB_PATH, timeout=5.0)) as conn, conn:
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        yield conn
+
+
+def execute_migration(conn: sqlite3.Connection, script: str) -> None:
+    # executescript implicitly commits an open transaction. Keep trigger bodies
+    # intact and let SQLite decide which semicolons terminate a statement.
+    start = 0
+    for end, char in enumerate(script, 1):
+        if char == ";" and sqlite3.complete_statement(script[start:end]):
+            conn.execute(script[start:end])
+            start = end
+    if script[start:].strip():
+        conn.execute(script[start:])
 
 
 def schema_version(path: Path | None = None) -> int:
@@ -315,9 +331,20 @@ def schema_version(path: Path | None = None) -> int:
 def migrate_database(path: Path | None = None) -> int:
     target = path or DB_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(target, timeout=10.0) as conn:
+    with closing(sqlite3.connect(target, timeout=10.0)) as conn, conn:
         conn.execute("PRAGMA busy_timeout = 10000")
-        conn.execute("PRAGMA journal_mode = WAL")
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                conn.execute("PRAGMA journal_mode = WAL").fetchone()
+                break
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, 'sqlite_errorcode', 0) & 255 != sqlite3.SQLITE_BUSY or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+        if int(conn.execute("PRAGMA user_version").fetchone()[0]) == SCHEMA_VERSION:
+            return SCHEMA_VERSION
+        conn.execute("BEGIN IMMEDIATE")
         current = int(conn.execute("PRAGMA user_version").fetchone()[0])
         if current > SCHEMA_VERSION:
             raise RuntimeError(f"Database schema {current} is newer than supported version {SCHEMA_VERSION}")
@@ -422,11 +449,8 @@ def migrate_database(path: Path | None = None) -> int:
                             INSERT INTO market_quote_latest VALUES ({','.join('NEW.' + field for field in fields)})
                             ON CONFLICT(symbol) DO UPDATE SET {','.join(field + '=excluded.' + field for field in fields[1:])}
                             WHERE excluded.bucket_at>=market_quote_latest.bucket_at; END;'''
-            conn.executescript(
-                "BEGIN IMMEDIATE;\n"
-                + script
-                + f"\nPRAGMA user_version = {version};\nCOMMIT;"
-            )
+            execute_migration(conn, script)
+            conn.execute(f"PRAGMA user_version = {version}")
     return SCHEMA_VERSION
 
 

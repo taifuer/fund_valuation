@@ -286,6 +286,20 @@ describe('dashboard API contract', () => {
     }
   });
 
+  it('does not replace a useful snapshot with an empty HTTP 200 or advance its quote clock', async () => {
+    const payload = liveDashboardPayload(3200, 12345);
+    payload.quotes.s_sh000001.fetchedAt = 12340;
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(payload)))
+      .mockResolvedValueOnce(new Response('{"schemaVersion":1,"quotes":{}}'))
+      .mockRejectedValueOnce(new Error('offline')));
+    for (let i = 0; i < 3; i++) {
+      const snap = await fetchDashboardSnapshot(['s_sh000001'], []);
+      expect(snap?.quotes.get('s_sh000001')).toMatchObject({price: 3200, fetchedAt: 12340});
+      expect(snap?.generatedAt).toBe(12345);
+    }
+  });
+
   it('loads currencies from the worker snapshot without a separate Sina request', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...dashboardPayload(3200), quotes: {}, marketStates: {} }) });
     vi.stubGlobal('fetch', fetchMock);

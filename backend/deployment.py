@@ -75,11 +75,15 @@ def main() -> None:
                 raise RuntimeError('Database schema is newer than rollback images. Manual reviewed restore is required; nothing restarted.')
         override = args.rollback.with_suffix('.override.json')
         override.write_text(json.dumps({'services': {name: {'image': value} for name, value in manifest['images'].items()}}))
-        run(compose + ['stop', '-t', '60', 'worker', 'backend'])
-        rollback_compose = compose + ['-f', 'docker-compose.yml', '-f', str(override)]
-        for service in ('backend', 'frontend', 'worker'):
-            run(rollback_compose + ['up', '-d', '--no-deps', '--no-build', '--wait', '--wait-timeout', '90', service])
-        verify_site(args.url)
+        try:
+            run(compose + ['stop', '-t', '60', 'worker', 'backend'])
+            rollback_compose = compose + ['-f', 'docker-compose.yml', '-f', str(override)]
+            for service in ('backend', 'frontend', 'worker'):
+                timeout = '240' if service == 'worker' else '90'
+                run(rollback_compose + ['up', '-d', '--no-deps', '--no-build', '--wait', '--wait-timeout', timeout, service])
+            verify_site(args.url)
+        finally:
+            override.unlink(missing_ok=True)
         print('Image rollback verified; database unchanged.')
         return
     if not args.commit or not re.fullmatch(r'[a-f0-9]{40}', args.commit):

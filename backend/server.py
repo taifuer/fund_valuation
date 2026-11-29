@@ -345,14 +345,14 @@ MARKET_CALENDARS: dict[str, dict[str, Any]] = {
         # had no half_days key here); in_futures_sessions only treats status
         # 'open' as tradable, so an empty half_days map keeps them 'open'.
         "half_days": lambda year: {},
-        "source": "HKEX derivatives calendar",
+        "source": "HKEX derivatives sessions; HK equity holiday reference",
     },
     "jp_futures": {
         "timezone": "Asia/Tokyo",
         "sessions": [("07:30", "14:25"), ("14:55", "05:15")],
         "holidays": lambda year, m="jp": _holidays_for(m, year),
         "half_days": lambda year: {},
-        "source": "JPX/OSE derivatives calendar",
+        "source": "JPX/OSE derivatives sessions; JP equity holiday reference",
     },
 }
 
@@ -365,9 +365,12 @@ def calendar_coverage(year: int | None = None) -> dict:
     current = year or datetime.now(ZoneInfo('Asia/Shanghai')).year
     markets = ('cn', 'hk', 'us', 'jp', 'kr', 'tw')
     config = _load_holidays_json()
-    return {str(y): {'verified': [m for m in markets if m in config.get(str(y), {})],
-                     'pending': [m for m in markets if m not in config.get(str(y), {})]}
-            for y in (current, current + 1)}
+    result = {}
+    for y in (current, current + 1):
+        entries = config.get(str(y), {})
+        verified = [m for m in markets if m in entries and entries[m].get('coverage') != 'partial']
+        result[str(y)] = {'verified': verified, 'pending': [m for m in markets if m not in verified]}
+    return result
 
 
 def ensure_market_calendar_seeded(year: int | None = None) -> None:
@@ -375,7 +378,10 @@ def ensure_market_calendar_seeded(year: int | None = None) -> None:
     # expire on Jan 1. Unknown years degrade to weekend-only (empty holiday set).
     if year is None:
         current_year = datetime.now(ZoneInfo("Asia/Shanghai")).year
-        for y in (current_year, current_year + 1):
+        years = [current_year, current_year + 1]
+        if str(current_year - 1) in _load_holidays_json():
+            years.insert(0, current_year - 1)
+        for y in years:
             ensure_market_calendar_seeded(y)
         return
 
@@ -389,6 +395,7 @@ def ensure_market_calendar_seeded(year: int | None = None) -> None:
         for market, calendar in MARKET_CALENDARS.items():
             holidays = calendar["holidays"](year)
             half_days = calendar["half_days"](year)
+            entry = _load_holidays_json().get(str(year), {}).get(market.removesuffix('_futures'), {})
             current = start
             while current <= end:
                 day = current.strftime("%Y-%m-%d")
@@ -407,7 +414,7 @@ def ensure_market_calendar_seeded(year: int | None = None) -> None:
                     status,
                     json.dumps(sessions, ensure_ascii=False),
                     str(calendar["timezone"]),
-                    str(calendar["source"]) if market.split('-')[0] in _load_holidays_json().get(str(year), {})
+                    str(calendar["source"]) if entry and (entry.get("coverage") != "partial" or day in holidays)
                     else 'weekday fallback; holiday calendar unverified',
                     fetched_at,
                 ))
@@ -674,7 +681,7 @@ def market_state_for_symbol(symbol: str, now: datetime) -> dict[str, Any]:
     }
 
 
-def cache_get(cache_key: str, max_age_seconds: int) -> tuple[int, str, bytes] | None:
+def cache_get(cache_key: str, max_age_seconds: int, *, read_only: bool = False) -> tuple[int, str, bytes] | None:
     with get_conn() as conn:
         row = conn.execute(
             "SELECT status, content_type, body, fetched_at FROM response_cache WHERE cache_key = ?",
@@ -688,8 +695,9 @@ def cache_get(cache_key: str, max_age_seconds: int) -> tuple[int, str, bytes] | 
     try:
         decoded_body = decode_cache_body(bytes(body))
     except ValueError:
-        with get_conn() as conn:
-            conn.execute("DELETE FROM response_cache WHERE cache_key = ?", (cache_key,))
+        if not read_only:
+            with get_conn() as conn:
+                conn.execute("DELETE FROM response_cache WHERE cache_key = ? AND body = ?", (cache_key, body))
         return None
     return int(status), str(content_type), decoded_body
 
@@ -862,11 +870,8 @@ def beijing_datetime_from_timestamp(timestamp: int) -> datetime:
 
 
 def scaled_eastmoney_value(raw: Any, scale: int = 100) -> float | None:
-    try:
-        value = float(raw)
-    except (TypeError, ValueError):
-        return None
-    if value <= -1_000_000_000:
+    value = finite_number(raw)
+    if value is None or value <= -1_000_000_000:
         return None
     return value / scale
 
@@ -879,25 +884,44 @@ def fetch_eastmoney_json(
     ttl_seconds: int,
     allow_stale_cache: bool = True,
 ) -> dict[str, Any] | None:
-    cached = cache_get(cache_key, ttl_seconds)
-    if cached:
-        record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="cache", status=cached[0])
-        try:
-            return json.loads(decode_body(cached[2]))
-        except json.JSONDecodeError as exc:
-            record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="error", status=cached[0], error=str(exc))
-            return None
+    def validated(body: bytes) -> dict[str, Any]:
+        payload = json.loads(decode_body(body))
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict) or not data:
+            raise ValueError("missing Eastmoney quote data")
+        if kind == "eastmoney-global":
+            if (scaled_eastmoney_value(data.get("f43")) or 0) <= 0 or any(
+                scaled_eastmoney_value(data.get(key)) is None for key in ("f169", "f170")
+            ) or (finite_number(data.get("f86")) or 0) <= 0:
+                raise ValueError("invalid Eastmoney spot quote")
+            beijing_datetime_from_timestamp(int(data["f86"]))
+        elif kind in {"eastmoney-global-kline", "markethistory-fallback"}:
+            lines = data.get("klines")
+            fields = lines[-1].split(",") if isinstance(lines, list) and lines and isinstance(lines[-1], str) else []
+            if len(fields) < (10 if kind == "eastmoney-global-kline" else 3) or (finite_number(fields[2]) or 0) <= 0:
+                raise ValueError("invalid Eastmoney daily close")
+            if kind == "eastmoney-global-kline" and any(finite_number(fields[i]) is None for i in (8, 9)):
+                raise ValueError("invalid Eastmoney daily change")
+            date.fromisoformat(fields[0])
+        return payload
 
+    def from_cache(age: int, source: str, error: str = "") -> dict[str, Any] | None:
+        cached = cache_get(cache_key, age)
+        if not cached or not 200 <= cached[0] < 300:
+            return None
+        try:
+            payload = validated(cached[2])
+        except (ValueError, TypeError, OverflowError, OSError):
+            return None
+        record_upstream_health(cache_key=cache_key, kind=kind, url=url, source=source, status=cached[0], error=error)
+        return payload
+
+    if ttl_seconds > 0 and (payload := from_cache(ttl_seconds, "cache")) is not None:
+        return payload
     lock = upstream_lock(cache_key)
     with lock:
-        cached = cache_get(cache_key, ttl_seconds)
-        if cached:
-            record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="cache", status=cached[0])
-            try:
-                return json.loads(decode_body(cached[2]))
-            except json.JSONDecodeError as exc:
-                record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="error", status=cached[0], error=str(exc))
-                return None
+        if ttl_seconds > 0 and (payload := from_cache(ttl_seconds, "cache")) is not None:
+            return payload
 
         headers = {
             **DEFAULT_HEADERS,
@@ -906,50 +930,20 @@ def fetch_eastmoney_json(
             "Connection": "close",
             "Referer": "https://quote.eastmoney.com/",
         }
+        status = 599
         try:
             body, status, content_type = fetch_eastmoney_body(url, headers)
-            if status >= 400:
-                stale = cache_any(cache_key) if allow_stale_cache else None
-                if stale:
-                    record_upstream_health(
-                        cache_key=cache_key,
-                        kind=kind,
-                        url=url,
-                        source="stale",
-                        status=stale[0],
-                        error=f"HTTP {status}",
-                    )
-                    return json.loads(decode_body(stale[2]))
-                record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="error", status=status, error=f"HTTP {status}")
-                return None
+            if not 200 <= status < 300:
+                raise ValueError(f"HTTP {status}")
+            payload = validated(body)
             cache_put(cache_key, url, status, content_type, body)
             write_raw(kind, cache_key, body)
             record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="network", status=status)
-            return json.loads(decode_body(body))
-        except (requests.RequestException, json.JSONDecodeError, OSError) as exc:
-            stale = cache_any(cache_key) if allow_stale_cache else None
-            if stale:
-                try:
-                    record_upstream_health(
-                        cache_key=cache_key,
-                        kind=kind,
-                        url=url,
-                        source="stale",
-                        status=stale[0],
-                        error=str(exc),
-                    )
-                    return json.loads(decode_body(stale[2]))
-                except json.JSONDecodeError as stale_exc:
-                    record_upstream_health(
-                        cache_key=cache_key,
-                        kind=kind,
-                        url=url,
-                        source="error",
-                        status=stale[0],
-                        error=str(stale_exc),
-                    )
-                    return None
-            record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="error", error=str(exc))
+            return payload
+        except (requests.RequestException, ValueError, TypeError, OverflowError, OSError) as exc:
+            if allow_stale_cache and (stale := from_cache(0, "stale", str(exc))) is not None:
+                return stale
+            record_upstream_health(cache_key=cache_key, kind=kind, url=url, source="error", status=status, error=str(exc))
             return None
 
 
@@ -1022,8 +1016,8 @@ def eastmoney_global_quote_line(symbol: str) -> str | None:
         if price is not None and change is not None and change_percent is not None:
             try:
                 updated_at = beijing_datetime_from_timestamp(int(timestamp))
-            except (TypeError, ValueError, OSError):
-                updated_at = datetime.now(ZoneInfo("Asia/Shanghai"))
+            except (TypeError, ValueError, OSError, OverflowError):
+                return eastmoney_global_kline_quote_line(symbol, secid, fallback_name)
             date = updated_at.date().isoformat()
             time_text = updated_at.strftime("%H:%M:%S")
             expected_date = expected_quote_date_for_symbol(symbol)
@@ -1168,12 +1162,7 @@ def latest_cn_history_quote_line(
     return f'var hq_str_{symbol}="{",".join(fields)}";'
 
 
-def safe_float(value: Any) -> float | None:
-    try:
-        result = float(value)
-    except (TypeError, ValueError):
-        return None
-    return result
+safe_float = finite_number
 
 
 def parse_localized_number(value: Any) -> float | None:
@@ -1532,12 +1521,10 @@ def sanitize_cn_quote_line(
 
 
 def sanitize_sina_quote_text(text: str, symbols: list[str], now: datetime | None = None) -> str:
-    text = append_eastmoney_global_quotes(text, symbols)
     current = now or datetime.now(ZoneInfo("Asia/Shanghai"))
     preopen_phase = None
     previous_date = None
     if any(is_cn_index_quote_symbol(symbol) for symbol in symbols):
-        ensure_market_calendar_seeded()
         preopen_phase = cn_index_preopen_phase(current)
         if preopen_phase:
             previous_date = previous_trading_day("cn", current.astimezone(ZoneInfo("Asia/Shanghai")))
@@ -1642,11 +1629,11 @@ def snapshot_validation(
     quote_time: str,
     state: dict[str, Any],
 ) -> tuple[str, str]:
-    if price is None or price <= 0:
+    if price is None or not math.isfinite(price) or price <= 0:
         return "error", "missing or non-positive price"
-    if previous_close is None or previous_close <= 0:
+    if previous_close is None or not math.isfinite(previous_close) or previous_close <= 0:
         return "error", "missing or non-positive previous close"
-    if change_percent is None or abs(change_percent) > 120:
+    if change_percent is None or not math.isfinite(change_percent) or abs(change_percent) > 120:
         return "error", "invalid change percent"
     quote_date = quote_time[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", quote_time) else ""
     last_trading_day = str(state.get("lastTradingDay") or "")
@@ -1708,6 +1695,7 @@ def store_quote_snapshots(
               validation_message = excluded.validation_message,
               raw_line = excluded.raw_line,
               sanitized_line = excluded.sanitized_line
+            WHERE excluded.validation_status <> 'error' OR market_quote_snapshots.validation_status = 'error'
             """,
             rows,
         )
@@ -1725,6 +1713,7 @@ def read_latest_quote_snapshot_text(
     symbols: list[str],
     max_age_seconds: int | None = None,
     max_age_by_symbol: dict[str, int] | None = None,
+    captured_times: dict[str, int] | None = None,
 ) -> tuple[str, list[str]]:
     normalized = sorted(dict.fromkeys(symbols))
     if not normalized:
@@ -1733,20 +1722,32 @@ def read_latest_quote_snapshot_text(
     with get_conn() as conn:
         rows = conn.execute(
             f"""
-            SELECT snapshot.symbol, snapshot.sanitized_line, snapshot.captured_at
+            SELECT snapshot.symbol, snapshot.sanitized_line, snapshot.captured_at, snapshot.validation_status
             FROM market_quote_latest AS snapshot
             WHERE symbol IN ({placeholders})
             """,
             normalized,
         ).fetchall()
+        usable = []
+        for symbol, line, stamp, status in rows:
+            if status != 'error':
+                usable.append((symbol, line, stamp))
+                continue
+            previous = conn.execute("""SELECT symbol, sanitized_line, captured_at FROM market_quote_snapshots
+                WHERE symbol=? AND validation_status IN ('ok','stale') ORDER BY bucket_at DESC LIMIT 1""",
+                (symbol,)).fetchone()
+            if previous:
+                usable.append(previous)
     current_ms = now_ms()
     lines: dict[str, str] = {}
-    for symbol, line, captured_at in rows:
+    for symbol, line, captured_at in usable:
         normalized_symbol = str(symbol)
         age_limit = (max_age_by_symbol or {}).get(normalized_symbol, max_age_seconds or 0)
         cutoff = current_ms - age_limit * 1000 if age_limit else 0
         if str(line) and (not cutoff or int(captured_at) >= cutoff):
             lines[normalized_symbol] = str(line)
+            if captured_times is not None:
+                captured_times[normalized_symbol] = int(captured_at)
     text = "\n".join(lines[symbol] for symbol in normalized if symbol in lines)
     return text + ("\n" if text else ""), [symbol for symbol in normalized if symbol not in lines]
 
@@ -3181,7 +3182,6 @@ def build_fund_estimates(
     current: datetime | None = None,
     dashboard_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    ensure_market_calendar_seeded()
     now = current or datetime.now(ZoneInfo("Asia/Shanghai"))
     normalized_codes = [
         code for code in sorted(dict.fromkeys(codes or configured_fund_codes_from_constants()))
@@ -5639,29 +5639,26 @@ def read_public_status_payload() -> dict[str, Any]:
     }
 
 
-def mark_background_refresh(owner: str, **updates: Any) -> None:
-    with _BACKGROUND_REFRESH_GUARD:
-        _BACKGROUND_REFRESH_STATE.update(updates)
+def mark_background_refresh(owner: str, *, increment: bool = False, **updates: Any) -> bool:
     column_map = {
         "lastRunAt": "last_run_at",
         "lastSuccessAt": "last_success_at",
         "lastErrorAt": "last_error_at",
         "lastError": "last_error",
-        "runCount": "run_count",
     }
-    assignments: list[str] = ["owner = ?"]
-    values: list[Any] = [owner]
+    assignments: list[str] = ["run_count = run_count + 1"] if increment else []
+    values: list[Any] = []
     for key, value in updates.items():
         column = column_map.get(key)
         if column:
             assignments.append(f"{column} = ?")
             values.append(value)
-    values.append(BACKGROUND_JOB_NAME)
+    if not assignments:
+        return False
     with get_conn() as conn:
-        conn.execute(
-            f"UPDATE background_jobs SET {', '.join(assignments)} WHERE name = ?",
-            values,
-        )
+        cursor = conn.execute(f"UPDATE background_jobs SET {', '.join(assignments)} WHERE name = ? AND owner = ? AND lease_until > ?",
+                              [*values, BACKGROUND_JOB_NAME, owner, now_ms()])
+    return bool(cursor.rowcount)
 
 
 def refresh_configured_fund_history() -> list[str]:
@@ -5725,11 +5722,7 @@ def run_background_refresh_once(owner: str = "manual") -> bool:
     if not claim_background_job(owner):
         return False
     now = now_ms()
-    run_count = int(background_refresh_state_snapshot().get("runCount", 0) or 0) + 1
-    with _BACKGROUND_REFRESH_GUARD:
-        _BACKGROUND_REFRESH_STATE["lastRunAt"] = now
-        _BACKGROUND_REFRESH_STATE["runCount"] = run_count
-    mark_background_refresh(owner, lastRunAt=now, runCount=run_count)
+    mark_background_refresh(owner, lastRunAt=now, increment=True)
 
     errors: list[str] = []
     try:
@@ -5987,7 +5980,7 @@ def quote_diagnostics() -> Response:
     payload["valuationQuality"] = read_dashboard_snapshot("valuation-quality")
     payload["fxHistory"] = fx_history_summary()
     payload["historyCoverage"] = historical_data_coverage()
-    payload['dataHealth'] = build_data_health_payload()
+    payload['dataHealth'] = read_dashboard_snapshot('data-health-worker') or {'status': 'pending', 'updatedAt': 0}
     payload['calendarCoverage'] = calendar_coverage()
     return json_response(payload)
 
@@ -6005,7 +5998,6 @@ def sina() -> Response:
     symbols = ",".join(symbol_list)
     now_arg = request.args.get("now", "")
     def build() -> tuple[str, int]:
-        ensure_market_calendar_seeded()
         now = parse_market_now(now_arg)
         states = {symbol: market_state_for_symbol(symbol, now) for symbol in symbol_list}
         max_ages = {
@@ -6018,7 +6010,7 @@ def sina() -> Response:
             max_age_by_symbol=max_ages,
         )
         fx_lines = quote_lines_by_symbol(str((read_dashboard_snapshot() or {}).get("fxText") or ""))
-        snapshot_text += "\n".join(fx_lines[symbol] for symbol in missing if symbol in fx_lines) + "\n"
+        snapshot_text += "".join(fx_lines[symbol] + "\n" for symbol in missing if symbol in fx_lines)
         missing = [symbol for symbol in missing if symbol not in fx_lines]
         fetched_text = ""
         status = 200
@@ -6029,18 +6021,19 @@ def sina() -> Response:
                 fetched_text = decode_body(cached_fx[2])
             else:
                 status, fetched_text = fetch_market_quote_text(missing)
-        combined = snapshot_text + fetched_text
-        sanitized_fresh = sanitize_sina_quote_text(combined, symbol_list, now)
+        sanitized_fresh = snapshot_text
+        if missing and refresh:
+            sanitized_fresh += sanitize_sina_quote_text(append_eastmoney_global_quotes(fetched_text, missing), missing, now)
         resolved_symbols = set(quote_lines_by_symbol(sanitized_fresh))
         snapshot_symbols = [
             symbol for symbol in missing
             if market_key_for_symbol(symbol) and symbol in resolved_symbols
         ]
-        if snapshot_symbols and fetched_text:
+        if snapshot_symbols and refresh:
             store_quote_snapshots(fetched_text, sanitized_fresh, snapshot_symbols, states, now)
         unresolved = [symbol for symbol in symbol_list if symbol not in resolved_symbols]
         stale_text, _ = read_latest_quote_snapshot_text(unresolved)
-        if stale_text:
+        if stale_text and refresh:
             for symbol in quote_lines_by_symbol(stale_text):
                 record_quote_health(symbol, "stale", "latest valid snapshot used after upstream miss")
         sanitized = sanitized_fresh + stale_text
@@ -6060,7 +6053,6 @@ def market_states() -> Response:
     cache_key = f"api:marketstates:{now_arg}:{','.join(symbols)}"
 
     def build() -> dict[str, Any]:
-        ensure_market_calendar_seeded()
         now = parse_market_now(now_arg)
         return {symbol: market_state_for_symbol(symbol, now) for symbol in symbols}
 
@@ -6074,11 +6066,10 @@ def build_dashboard_payload(
     *,
     allow_upstream: bool = True,
 ) -> dict[str, Any]:
-    ensure_market_calendar_seeded()
     now = parse_market_now(now_arg)
     market_states = {symbol: market_state_for_symbol(symbol, now) for symbol in symbols}
     sina_text = ""
-    fetched_symbols: list[str] = []
+    captured_times: dict[str, int] = {}
     if symbols:
         if allow_upstream:
             missing_symbols = symbols
@@ -6091,20 +6082,19 @@ def build_dashboard_payload(
                 symbols,
                 max_age_seconds=20 * 60,
                 max_age_by_symbol=max_ages,
+                captured_times=captured_times,
             )
         if missing_symbols and allow_upstream:
             status, fetched_text = fetch_market_quote_text(missing_symbols)
             if status < 400:
                 sina_text += fetched_text
-                fetched_symbols = missing_symbols
-    raw_sina_text = sina_text if allow_upstream else "\n".join(
-        line for symbol, line in quote_lines_by_symbol(sina_text).items() if symbol in fetched_symbols
-    )
-    fresh_sina_text = sanitize_sina_quote_text(sina_text, symbols, now)
+    raw_sina_text = sina_text
+    fresh_sina_text = (sanitize_sina_quote_text(append_eastmoney_global_quotes(sina_text, symbols), symbols, now)
+                       if allow_upstream else sina_text)
     resolved_symbols = set(quote_lines_by_symbol(fresh_sina_text))
     stale_symbols = [symbol for symbol in symbols if symbol not in resolved_symbols]
-    stale_text, _ = read_latest_quote_snapshot_text(stale_symbols)
-    if stale_text:
+    stale_text, _ = read_latest_quote_snapshot_text(stale_symbols, captured_times=captured_times)
+    if stale_text and allow_upstream:
         for symbol in quote_lines_by_symbol(stale_text):
             record_quote_health(symbol, "stale", "latest valid snapshot used after upstream miss")
     sina_text = fresh_sina_text + stale_text
@@ -6120,7 +6110,7 @@ def build_dashboard_payload(
     requested_fx_symbols = [fx_symbols[currency] for currency in currencies if currency in fx_symbols]
     if requested_fx_symbols:
         joined_fx_symbols = ",".join(requested_fx_symbols)
-        cached_fx = None if allow_upstream else cache_any(f"sina:{joined_fx_symbols}")
+        cached_fx = None if allow_upstream else cache_get(f"sina:{joined_fx_symbols}", 0, read_only=True)
         if cached_fx:
             fx_text = decode_body(cached_fx[2])
         elif allow_upstream:
@@ -6134,14 +6124,11 @@ def build_dashboard_payload(
             )
             if status < 400:
                 fx_text = decode_body(body)
-        if fx_text:
+        if fx_text and allow_upstream:
             store_fx_daily_history(fx_text)
 
     try:
-        captured_symbols = [
-            symbol for symbol in (symbols if allow_upstream else fetched_symbols)
-            if symbol in resolved_symbols
-        ]
+        captured_symbols = [symbol for symbol in symbols if allow_upstream and symbol in resolved_symbols]
         if captured_symbols:
             store_quote_snapshots(raw_sina_text, fresh_sina_text, captured_symbols, market_states, now)
     except Exception as exc:
@@ -6149,7 +6136,7 @@ def build_dashboard_payload(
     return validate_dashboard_payload({
         "schemaVersion": DASHBOARD_SCHEMA_VERSION,
         "quotesText": sina_text,
-        "quotes": normalize_quote_text(sina_text, int(now.timestamp() * 1000)),
+        "quotes": normalize_quote_text(sina_text, int(now.timestamp() * 1000), captured_times),
         "fxText": fx_text,
         "marketStates": market_states,
     })
@@ -6810,15 +6797,9 @@ def market_history() -> Response:
     refresh = should_refresh()
     if refresh:
         enforce_rate_limit("markethistory_refresh")
-    cached_rows = read_market_history_from_db(source, symbol)
     if not refresh:
-        if cached_rows:
-            return json_response(read_market_history_from_db(
-                source,
-                symbol,
-                adjust_corporate_actions=True,
-            ) or cached_rows)
-        return json_response(cached_rows)
+        return json_response(read_market_history_from_db(source, symbol, adjust_corporate_actions=True))
+    cached_rows = read_market_history_from_db(source, symbol)
 
     status, content_type, body = fetch_market_history_payload(
         source,

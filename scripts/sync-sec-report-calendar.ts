@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises';
+import { publishSecCalendar } from './lib/sec-calendar-output';
+import { secCompanyReportEvents } from '../src/data/companyReportCalendar.sec';
 import { resolve } from 'node:path';
 import { companyFundamentalsDataset } from '../src/data/companyFundamentals';
 import { listSecPeriodicFilings } from '../src/data/companyReportMaintenance';
@@ -106,8 +107,13 @@ const events = eventGroups.flat().sort((left, right) => (
 ));
 
 if (shouldWrite) {
-  await writeFile(outputPath, generatedModule(events), 'utf8');
-  console.log(`Wrote ${events.length} SEC report events to ${outputPath}.`);
+  try {
+    await publishSecCalendar(outputPath, year, secCompanyReportEvents, events, failures, generatedModule);
+    console.log(`Updated ${events.length} SEC report events for ${year} in ${outputPath}.`);
+  } catch (error) {
+    console.error(String(error));
+    process.exitCode = 1;
+  }
 } else {
   console.log(JSON.stringify(events, null, 2));
 }

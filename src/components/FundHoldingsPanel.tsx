@@ -11,38 +11,43 @@ interface Props {
 }
 
 export default function FundHoldingsPanel({ fund, projection, marketStates }: Props) {
-  const [result, setResult] = useState<FundEstimateResult | null>(null);
-  const [holdings, setHoldings] = useState(fund.holdings);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const group = [fund.code, projection?.kind, projection?.targetDate].join(':');
+  const version = [group, projection?.snapshotId, projection?.asOf, projection?.inputSignature].join(':');
+  const [frame, setFrame] = useState<{group: string; version: string; result: FundEstimateResult | null;
+    holdings: Fund['holdings']; selected: FundEstimateProjection | null; states: Map<string, MarketStateData>} | null>(null);
+  const [failure, setFailure] = useState<{version: string; message: string} | null>(null);
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         const estimates = await fetchFundEstimates([fund.code], projection?.snapshotId);
         const next = estimates.get(fund.code) ?? null;
+        const selected = projection ? next?.[projection.kind] ?? null : null;
+        if (projection && (!selected || projection.snapshotId !== selected.snapshotId || projection.asOf !== selected.asOf
+          || projection.targetDate !== selected.targetDate || (projection.inputSignature && projection.inputSignature !== selected.inputSignature))) {
+          if (!cancelled) setFailure({version, message: '估值快照已更新，等待卡片同步。'});
+          return;
+        }
         const rows = next?.holdings ?? (await fetchFundHoldings([fund.code])).get(fund.code) ?? fund.holdings;
-        if (!cancelled) { setResult(next); setHoldings(rows); setError(''); }
+        if (!cancelled) {
+          setFrame({group, version, selected, result: next, holdings: rows,
+            states: new Map([...marketStates, ...Object.entries(next?.holdingMarketStates ?? {})])});
+          setFailure(null);
+        }
       } catch {
-        if (!cancelled) setError('持仓详情加载失败');
-      } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setFailure({version, message: '持仓详情加载失败'});
       }
     }
     void load();
     return () => { cancelled = true; };
-  }, [fund.code, projection?.snapshotId, projection?.asOf]);
-  if (loading) return <div className={styles.tabLoading} role="status">持仓数据加载中...</div>;
-  if (error) return <div className={styles.tabLoading} role="alert">{error}</div>;
-  const candidate = projection ? result?.[projection.kind] ?? null : null;
-  const mismatch = projection && (!candidate || projection.snapshotId !== candidate.snapshotId || projection.asOf !== candidate.asOf || projection.targetDate !== candidate.targetDate ||
-    (projection.inputSignature && candidate.inputSignature && projection.inputSignature !== candidate.inputSignature));
-  if (mismatch) return <div className={styles.tabLoading} role="status">估值快照已更新，等待卡片同步。</div>;
-  const selected = candidate;
+  }, [version]);
+  const message = failure?.version === version ? failure.message : '';
+  if (!frame || frame.group !== group) return <div className={styles.tabLoading} role="status">{message || '持仓数据加载中...'}</div>;
+  const {result, selected, holdings} = frame;
   const quotes = Object.values(result?.holdingQuotes ?? {});
   const disclosure = result?.holdingDisclosure;
   return <><HoldingsTable
-    holdings={holdings} quotes={quotes} marketStates={new Map([...marketStates, ...Object.entries(result?.holdingMarketStates ?? {})])}
+    holdings={holdings} quotes={quotes} marketStates={frame.states}
     computedChange={selected?.holdingContributionPercent ?? 0}
     normalizedChange={selected?.changePercent ?? 0}
     quoteCoverage={selected?.coverage ?? 0}
@@ -50,6 +55,7 @@ export default function FundHoldingsPanel({ fund, projection, marketStates }: Pr
     missingQuoteCount={selected?.missingQuoteCount ?? 0} staleQuoteCount={0} missingFxCount={0}
     currencyChanges={{}} projection={selected} estimateEnabled={fund.estimateMode !== 'official'} projectionRequired
   />
+    {frame.version !== version && <p className={styles.disclosureNote} role="status">{message || '持仓同步中'} · 暂显示上次快照</p>}
     {disclosure && <p className={styles.disclosureNote}>
       {disclosure.reportDate} · {disclosure.kind === 'configured' ? '配置组合' : disclosure.kind === 'proxy' ? '目标ETF披露持仓' : disclosure.kind === 'expanded' ? '扩展披露持仓' : '前十大披露持仓'} {disclosure.count} 项 · 权重 {(disclosure.weight * 100).toFixed(2)}%
       {disclosure.allocationApplied ? ` · 股票仓位 ${(disclosure.equityWeight! * 100).toFixed(2)}%` : ''}

@@ -131,12 +131,18 @@ function priorPeriod(period: string) {
   return match ? `FY${Number(match[1]) - 1}${match[2]}` : '';
 }
 
+const pointsByPeriod = new WeakMap<readonly CompanyFundamentalPoint[], Map<string, CompanyFundamentalPoint>>();
 function previousComparablePoint(
   points: readonly CompanyFundamentalPoint[],
   point: CompanyFundamentalPoint,
 ) {
   const target = priorPeriod(point.period);
-  return points.find((candidate) => candidate.period === target);
+  let index = pointsByPeriod.get(points);
+  if (!index) {
+    index = new Map(points.map(item => [item.period, item]));
+    pointsByPeriod.set(points, index);
+  }
+  return target ? index.get(target) : undefined;
 }
 
 function changeValue(
@@ -268,10 +274,8 @@ interface TrendChartProps {
   mode: TrendMode;
 }
 
-function TrendChart({ company, points, frequency, metric, mode }: TrendChartProps) {
-  const { width, ref } = useChartWidth();
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const pointValues = useMemo(() => points.map(point => trendValue(points, point, metric, mode)), [points, metric, mode]);
+function companyChartGeometry({company, points, frequency, metric, mode}: TrendChartProps, width: number) {
+  const pointValues = points.map(point => trendValue(points, point, metric, mode));
   const values = pointValues
     .filter((value): value is number => value != null);
   const validPointIndices = pointValues
@@ -302,13 +306,7 @@ function TrendChart({ company, points, frequency, metric, mode }: TrendChartProp
   const gapPath = coordinates.flatMap((point, index) => point.bridgeBefore
     ? [`M ${coordinates[index - 1].x} ${coordinates[index - 1].y} L ${point.x} ${point.y}`] : []).join(' ');
   const ticks = axis.ticks.map(value => ({ value, y: y(value) }));
-  const active = coordinates[Math.min(selectedIndex ?? coordinates.length - 1, coordinates.length - 1)];
-  const activeIndex = active?.index;
-  const activePoint = active?.point;
   const showPoints = coordinates.length <= Math.max(2, Math.floor(innerWidth / 18));
-  const activeValue = activePoint ? trendValue(points, activePoint, metric, mode) : null;
-  const activeChange = activePoint ? metricChange(points, activePoint, metric) : { value: null, label: '--' };
-  const activeResearchIntensity = activePoint ? researchIntensity(activePoint) : null;
   const markerDefinitions = [
     ...(metric === 'employees' ? company.employeeMarkers ?? [] : []),
     ...(metric === 'margin'
@@ -336,6 +334,21 @@ function TrendChart({ company, points, frequency, metric, mode }: TrendChartProp
     methodologyLabels.set(`${marker.period}-${marker.label}`, labelX);
     lastMarkerRight = labelX + labelWidth / 2;
   });
+
+  return { height, plot, innerHeight, y, coordinates, showPoints, ticks, path, gapPath, labels, methodologyMarkers, methodologyLabels };
+}
+
+function TrendChart({ company, points, frequency, metric, mode }: TrendChartProps) {
+  const { width, ref } = useChartWidth();
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const { height, plot, innerHeight, y, coordinates, showPoints, ticks, path, gapPath, labels, methodologyMarkers, methodologyLabels } =
+    useMemo(() => companyChartGeometry({ company, points, frequency, metric, mode }, width), [company, points, frequency, metric, mode, width]);
+  const active = coordinates[Math.min(selectedIndex ?? coordinates.length - 1, coordinates.length - 1)];
+  const activeIndex = active?.index;
+  const activePoint = active?.point;
+  const activeValue = active?.value ?? null;
+  const activeChange = activePoint ? metricChange(points, activePoint, metric) : { value: null, label: '--' };
+  const activeResearchIntensity = activePoint ? researchIntensity(activePoint) : null;
 
   useEffect(() => {
     setSelectedIndex(null);
