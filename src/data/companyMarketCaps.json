@@ -1613,6 +1613,13 @@
       "currency": "HKD",
       "sourceUrl": "https://stockanalysis.com/quote/hkg/3690/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:54.390Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 442521011315,
+      "currency": "HKD",
+      "sourceUrl": "https://stockanalysis.com/quote/hkg/3690/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-02T13:48:03.289Z"
     }
   ],
   "baidu": [
@@ -2040,6 +2047,13 @@
       "currency": "HKD",
       "sourceUrl": "https://stockanalysis.com/quote/hkg/1810/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:57:57.546Z"
+    },
+    {
+      "periodEnd": "2026-09-30",
+      "value": 649621782169,
+      "currency": "HKD",
+      "sourceUrl": "https://stockanalysis.com/quote/hkg/1810/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-02T13:46:24.502Z"
     }
   ],
   "tsmc": [

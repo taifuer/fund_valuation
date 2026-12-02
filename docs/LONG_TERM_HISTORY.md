@@ -143,6 +143,7 @@ npm run backend:archive -- --item nikkei-index:N225 --retry-failed --max-request
 npm run backend:history -- --twse-months=360
 npm run backend:history -- --extend
 npm run backend:history -- --metals
+npm run backend:history -- --reviewed-months
 npm run backend:history -- --us-indices
 npm run backend:history -- --oil
 npm run backend:history -- --audit-only
@@ -150,5 +151,7 @@ npm run backend:history -- --publish-only
 ```
 
 默认写入项目配置的数据目录。测试、预览应显式设置 `FUND_VALUATION_DATA_DIR` 到隔离目录。`--extend` 串行核验更早档案，`--metals` 独立维护黄金、白银全量日线归并档案，两者原始响应缓存30天；`--audit-only` 离线报告起止月份和缺月。`--limit` 控制常规检查数量，`--force` 仅跳过24小时检查间隔，不绕过上游响应缓存。全库备份和恢复校验包含新增表。
+
+黄金、白银、罗素 2000、标普 100 的连续档案若仅缺最近 1 至 12 个月，worker 串行下载两个重叠的短日线窗口；两个窗口的月末日期、收盘价及库内最近两个月均须吻合。上游限流时保留旧值，不切换标的。`--reviewed-months` 可离线重放 [已核验月末记录](../config/reviewed_month_ends.json)：2026 年 9 至 11 月来自相同 Yahoo 标的日线，已交叉核对两段请求，并与库内 7、8 月对照。只插入缺月，不覆盖历史、不写日线，也不将空库当作已回填。
 
 回归测试覆盖年度首尾、市场跨年、缺月、非正价格、来源冲突、短响应、迁移、只读API、按需加载、指针坐标与桌面/移动端交互。

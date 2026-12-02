@@ -260,7 +260,7 @@ describe('company fundamentals offline dataset', () => {
       operatingProfit: 2_691_166_000,
       researchAndDevelopment: 7_670_045_000,
     });
-    expect(meituan.latestReport?.publishedAt).toBe('2026-08-28');
+    expect(meituan.reportReferences).toContainEqual(expect.objectContaining({ period: 'FY2026 Q2', publishedAt: '2026-08-28' }));
 
     const byd = companyFundamentalsDataset.companies.find((company) => company.id === 'byd')!;
     const bydQuarter = byd.quarterly.find((point) => point.period === 'FY2026 Q2')!;

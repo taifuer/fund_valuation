@@ -16,6 +16,12 @@ export default defineCompany({
     "sourceLabel": "沃尔玛 FY2027 第三季度业绩",
     "sourceUrl": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000168/earningsreleasefy27q3.htm"
   },
+  "reportReferences": [{
+    "period": "FY2027 Q3",
+    "publishedAt": "2026-11-30",
+    "sourceLabel": "沃尔玛 FY2027 第三季度 Form 10-Q",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000174/wmt-20261031.htm"
+  }],
   "methodologyNote": "财年截至次年 1 月 31 日；营业收入采用公司披露的 Total revenues；公司未单列可比研发费用。",
   "employeeScope": "财年末全球员工约数",
   "moneyScale": MILLION,

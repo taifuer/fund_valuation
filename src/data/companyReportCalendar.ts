@@ -3,14 +3,14 @@ import { companies } from './companies';
 import { secCompanyReportEvents } from './companyReportCalendar.sec';
 
 const confirmedScheduledReports: CompanyReportEvent[] = [
-  { companyId: 'xiaomi', period: 'FY2026 Q3', publishedAt: '2026-11-24', status: 'scheduled',
-    sourceLabel: '小米第三季度业绩发布安排', sourceUrl: 'https://ir.mi.com/events/event-details/xiaomi-corporation-2026-third-quarter-results-announcement' },
-  { companyId: 'meituan', period: 'FY2026 Q3', publishedAt: '2026-11-27', status: 'scheduled',
-    sourceLabel: '美团审议第三季度业绩的董事会日期公告', sourceUrl: 'https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1117/2026111700394.pdf' },
   { companyId: 'crm', period: 'FY2027 Q3', publishedAt: '2026-12-02', status: 'scheduled',
     sourceLabel: 'Salesforce 第三季度业绩发布日期公告', sourceUrl: 'https://investor.salesforce.com/news/news-details/2026/Salesforce-Announces-Date-of-Third-Quarter-Fiscal-2027-Earnings-Release-and-Webcast/default.aspx' },
   { companyId: 'broadcom', period: 'FY2026 Q4', publishedAt: '2026-12-09', status: 'scheduled',
     sourceLabel: '博通第四季度及全年业绩发布日期公告', sourceUrl: 'https://investors.broadcom.com/news-releases/news-release-details/broadcom-inc-announce-fourth-quarter-and-fiscal-year-2026' },
+  { companyId: 'oracle', period: 'FY2027 Q2', publishedAt: '2026-12-14', status: 'scheduled',
+    sourceLabel: 'Oracle 第二季度业绩发布日期公告', sourceUrl: 'https://investor.oracle.com/faq/default.aspx?print=1' },
+  { companyId: 'micron', period: 'FY2027 Q1', publishedAt: '2026-12-17', status: 'scheduled',
+    sourceLabel: '美光第一季度业绩发布日期公告', sourceUrl: 'https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/default.aspx' },
 ];
 
 function reportKey(event: CompanyReportEvent): string {

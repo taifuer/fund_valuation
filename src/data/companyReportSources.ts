@@ -20,8 +20,13 @@ function referencesByPeriod(company: CompanyFundamentals): Map<string, CompanyRe
   companyReportEvents
     .filter((event) => event.companyId === company.id && event.status === 'reported')
     .forEach((event) => references.set(event.period, event));
-  company.reportReferences?.forEach((reference) => references.set(reference.period, reference));
   if (company.latestReport) references.set(company.latestReport.period, company.latestReport);
+  company.reportReferences?.forEach((reference) => {
+    // A subsequently filed report is a better document for the figures than the earnings release.
+    if (reference.period !== company.latestReport?.period || reference.publishedAt > company.latestReport.publishedAt) {
+      references.set(reference.period, reference);
+    }
+  });
   referenceCache.set(company, references);
   return references;
 }

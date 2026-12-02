@@ -69,6 +69,8 @@ def parse_yahoo(text: str, symbol: str, url: str, *, interval: str = '1mo') -> l
         raise ValueError('Unexpected Yahoo asset or frequency')
     if symbol.endswith('=F') and (meta.get('currency') != 'USD' or meta.get('instrumentType') != 'FUTURE'):
         raise ValueError('Expected USD futures prices')
+    if symbol in {'GC=F', 'SI=F'} and meta.get('exchangeTimezoneName') not in {'America/New_York', 'America/Chicago'}:
+        raise ValueError('Unexpected COMEX exchange timezone')
     timezone = ZoneInfo(meta['exchangeTimezoneName'])
     stamps = data.get('timestamp') or []
     quotes = data.get('indicators', {}).get('quote', [])

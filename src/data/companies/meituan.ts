@@ -11,11 +11,17 @@ export default defineCompany({
   "sourceName": "美团投资者关系",
   "sourceUrl": "https://www.meituan.com/en-US/investor/results",
   "latestReport": {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-11-27",
+    "sourceLabel": "美团 2026 年第三季度业绩",
+    "sourceUrl": "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1127/2026112700341.pdf"
+  },
+  "reportReferences": [{
     "period": "FY2026 Q2",
     "publishedAt": "2026-08-28",
     "sourceLabel": "美团 2026 年第二季度及半年业绩",
     "sourceUrl": "https://media-meituan.todayir.com/202608281731561718399005_en.pdf"
-  },
+  }],
   "methodologyNote": "FY2025 收入及可比季度采用公司最新披露的持续经营口径；员工人数为期末全职员工约数。",
   "employeeScope": "期末全职员工",
   "metricMarkers": [
@@ -68,7 +74,8 @@ export default defineCompany({
       "FY2025 Q3": 6936.845,
       "FY2025 Q4": 7029.303,
       "FY2026 Q1": 7043.098,
-      "FY2026 Q2": 7670.045
+      "FY2026 Q2": 7670.045,
+      "FY2026 Q3": 7721.795
     }
   },
   "annual": [
@@ -333,6 +340,12 @@ export default defineCompany({
       "2026-06-30",
       104643.044,
       2691.166
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      115555.935,
+      2740.622
     ]
   ]
 });

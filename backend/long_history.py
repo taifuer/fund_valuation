@@ -533,32 +533,50 @@ def record_sync(key: str, timestamp: int, error: str = '') -> None:
             ELSE long_history_sync.success_at END,error=excluded.error""", (key, timestamp, 0 if error else timestamp, error))
 
 
-def refresh_monthly_archives(now: datetime | None = None) -> dict[str, Any]:
+def refresh_monthly_archives(now: datetime | None = None, *, reviewed_only: bool = False) -> dict[str, Any]:
     """Fill missing completed months serially; retry provider failures once daily."""
     from .metal_archives import sync_metals
     from .index_archives import sync_indices
+    from .month_end_updates import SYMBOLS, apply_reviewed, sync_tail
     now = now or datetime.now(ZoneInfo('Asia/Shanghai'))
     timestamp = int(now.timestamp() * 1000)
     checked = 0
     errors = []
     for asset in assets():
         key = asset['id']
-        if key not in {*OFFLINE_METALS, 'RUT', 'OEX'}:
+        if key not in SYMBOLS:
             continue
         points = read_points(key)
         cutoff = completed_cutoff(asset, now)
         if points and points[-1]['period'] == cutoff[:7] and not missing_months(points, cutoff):
             continue
+        try:
+            added = apply_reviewed(asset, now) if points else 0
+        except ValueError as exc:
+            record_sync(f'monthly:{key}', timestamp, str(exc))
+            errors.append(f'{key}: {exc}')
+            checked += 1
+            continue
+        if added:
+            points = read_points(key)
+            checked += 1
+            if not missing_months(points, cutoff):
+                record_sync(f'monthly:{key}', timestamp)
+                continue
+        if reviewed_only:
+            continue
         with get_conn() as conn:
             state = conn.execute('SELECT checked_at FROM long_history_sync WHERE asset_id=?', (f'monthly:{key}',)).fetchone()
         if state and timestamp - state[0] < 24 * 3600 * 1000:
             continue
-        checked += 1
+        if not added:
+            checked += 1
         error = ''
         try:
-            result = (sync_metals(now, asset_ids=[key], force_refresh=True)['metals'] if key in OFFLINE_METALS
-                      else sync_indices(now=now, symbols=[key], force_refresh=True)['indices'])[0]
-            error = result.get('error', '')
+            if sync_tail(asset, points, cutoff, now) is None:
+                result = (sync_metals(now, asset_ids=[key], force_refresh=True)['metals'] if key in OFFLINE_METALS
+                          else sync_indices(now=now, symbols=[key], force_refresh=True)['indices'])[0]
+                error = result.get('error', '')
         except Exception as exc:
             error = str(exc)[:240]
         record_sync(f'monthly:{key}', timestamp, error)
@@ -574,6 +592,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Backfill monthly closes and publish annual-return snapshots")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--publish-only", action="store_true")
+    action.add_argument("--reviewed-months", action="store_true", help="Append verified offline month ends, with no upstream calls")
     action.add_argument("--extend", action="store_true", help="Verify and import older FRED/Yahoo/Eastmoney monthly archives serially")
     action.add_argument("--metals", action="store_true", help="Verify and replace complete gold/silver archives from Yahoo daily closes, offline only")
     action.add_argument("--us-indices", action="store_true", help="Import full Russell 2000 / SOX / S&P 100 cash-index daily archives serially")
@@ -596,7 +615,9 @@ def main() -> None:
                 'missingMonths': missing_months(points, completed_cutoff(asset, now))})
         print(json.dumps(result, ensure_ascii=False))
         return
-    if args.oil:
+    if args.reviewed_months:
+        result = refresh_monthly_archives(reviewed_only=True)
+    elif args.oil:
         from .oil_archives import sync_oil
         result = sync_oil()
     elif args.us_indices:
@@ -619,6 +640,8 @@ def main() -> None:
     if args.us_indices and any(item.get('error') for item in result['indices']):
         raise SystemExit(1)
     if args.oil and result['oil'].get('error'):
+        raise SystemExit(1)
+    if args.reviewed_months and result['errors']:
         raise SystemExit(1)
 
 

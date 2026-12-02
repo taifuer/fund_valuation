@@ -67,6 +67,10 @@ class MetalArchiveTests(unittest.TestCase):
             bad['chart']['result'][0]['meta'][field] = value
             with self.assertRaisesRegex(ValueError, 'USD futures'):
                 parse_yahoo(json.dumps(bad), 'GC=F', 'url', interval='1d')
+        bad = json.loads(payload)
+        bad['chart']['result'][0]['meta']['exchangeTimezoneName'] = 'Asia/Shanghai'
+        with self.assertRaisesRegex(ValueError, 'timezone'):
+            parse_yahoo(json.dumps(bad), 'GC=F', 'url', interval='1d')
 
     def test_daily_aggregation_fills_monthly_omissions_without_interpolation(self):
         daily = [{key: value for key, value in row.items() if key != 'monthComplete'} for row in self.rows]
@@ -154,13 +158,15 @@ class MetalArchiveTests(unittest.TestCase):
     def test_monthly_job_skips_complete_archive_and_limits_failed_retries_across_restarts(self):
         store_metal_archive('GC', self.rows, NOW)
         with patch('backend.long_history.assets', return_value=[GOLD]), \
-                patch('backend.metal_archives.sync_metals', return_value={'metals': [{'asset': 'GC', 'error': 'HTTP 429'}]}) as sync:
+                patch('backend.month_end_updates.sync_tail', side_effect=ValueError('HTTP 429')) as sync, \
+                patch('backend.metal_archives.sync_metals') as full_archive:
             self.assertEqual(refresh_monthly_archives(NOW)['checked'], 0)
             sync.assert_not_called()
             october = datetime.fromisoformat('2026-10-03T12:00:00+08:00')
             self.assertEqual(refresh_monthly_archives(october)['checked'], 1)
             self.assertEqual(refresh_monthly_archives(october)['checked'], 0)
-            sync.assert_called_once_with(october, asset_ids=['GC'], force_refresh=True)
+            self.assertEqual(sync.call_count, 1)
+            full_archive.assert_not_called()
             self.assertEqual(refresh_monthly_archives(october + timedelta(days=1))['checked'], 1)
             self.assertEqual(read_points('GC')[-1]['period'], '2026-08')
             with storage.get_conn() as conn:

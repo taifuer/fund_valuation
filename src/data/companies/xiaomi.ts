@@ -10,8 +10,20 @@ export default defineCompany({
   "currency": "CNY",
   "sourceName": "小米投资者关系",
   "sourceUrl": "https://ir.mi.com/financial-information/quarterly-results",
+  "latestReport": {
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-11-24",
+    "sourceLabel": "小米 2026 年第三季度业绩",
+    "sourceUrl": "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1124/2026112400538.pdf"
+  },
+  "reportReferences": [
+    { "period": "FY2026 Q1", "publishedAt": "2026-05-26", "sourceLabel": "小米 2026 年第一季度业绩",
+      "sourceUrl": "https://ir.mi.com/static-files/098acc43-1b58-4d1b-b375-9ea25f35477b" },
+    { "period": "FY2026 Q2", "publishedAt": "2026-08-18", "sourceLabel": "小米 2026 年第二季度及中期业绩",
+      "sourceUrl": "https://ir.mi.com/static-files/4a85fc36-8a6d-4c24-b45b-b18d5d162e6c" }
+  ],
   "methodologyNote": "FY2024 起智能电动汽车进入规模交付，收入、利润与员工增长包含新业务扩张影响。",
-  "employeeScope": "年末全职员工",
+  "employeeScope": "期末全职员工，仅列公司已披露数据",
   "moneyScale": MILLION,
   "researchAndDevelopment": {
     "annual": {
@@ -56,7 +68,10 @@ export default defineCompany({
       "FY2025 Q1": 6711.71,
       "FY2025 Q2": 7763.38,
       "FY2025 Q3": 9059.37,
-      "FY2025 Q4": 9597.741
+      "FY2025 Q4": 9597.741,
+      "FY2026 Q1": 8954.381,
+      "FY2026 Q2": 9231.284,
+      "FY2026 Q3": 9242.571
     }
   },
   "annual": [
@@ -313,14 +328,23 @@ export default defineCompany({
     [
       "FY2026 Q1",
       "2026-03-31",
-      99141.6,
-      5312.6
+      99141.618,
+      5312.645,
+      55994
     ],
     [
       "FY2026 Q2",
       "2026-06-30",
-      108921.6,
-      10870.2
+      108921.609,
+      10870.168,
+      52876
+    ],
+    [
+      "FY2026 Q3",
+      "2026-09-30",
+      107239.525,
+      6571.95,
+      52509
     ]
   ]
 });

@@ -53,14 +53,14 @@ describe('November 2026 reviewed disclosures', () => {
     ['jd', 'FY2026 Q3', '2026-09-30', '2026-11-17', 309593, 5154, 7730, null],
     ['baidu', 'FY2026 Q3', '2026-09-30', '2026-11-16', 30807, 626, 4829, null],
     ['nvidia', 'FY2027 Q3', '2026-10-25', '2026-11-17', 115844, 77520, 7454, null],
-    ['cisco', 'FY2027 Q1', '2026-10-24', '2026-11-12', 18517, 5598, 2423, null],
     ['appliedMaterials', 'FY2026 Q4', '2026-10-25', '2026-11-12', 10409, 3658, 1129, null],
     ['siemens', 'FY2026 Q4', '2026-09-30', '2026-11-12', 23683, 3895, 1915, 319000],
     ['smic', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3190.038, 710.063, 258.378, null],
     ['foxconn', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3015633.915, 115350.449, 31256.134, null],
     ['alibaba', 'FY2027 Q2', '2026-09-30', '2026-11-19', 271519, 29116, 22632, 133073],
     ['pdd', 'FY2026 Q3', '2026-09-30', '2026-11-19', 108341, 31164, 5059, null],
-    ['walmart', 'FY2027 Q3', '2026-10-31', '2026-11-19', 188835, 7770, null, null],
+    ['xiaomi', 'FY2026 Q3', '2026-09-30', '2026-11-24', 107239.525, 6571.95, 9242.571, 52509],
+    ['meituan', 'FY2026 Q3', '2026-09-30', '2026-11-27', 115555.935, 2740.622, 7721.795, null],
   ] as const)('links the reviewed %s quarter to its results, not a call or cumulative figures', (id, period, end, date, sales, profit, rd, employees) => {
     const record = company(id);
     const point = record.quarterly.find(item => item.period === period)!;
@@ -72,6 +72,39 @@ describe('November 2026 reviewed disclosures', () => {
     expect(resolveCompanyReportReference(record, point)).toMatchObject({ exact: true, publishedAt: date });
     expect(companyReportEvents.find(event => event.companyId === id && event.period === period))
       .toMatchObject({ status: 'reported', publishedAt: date });
+  });
+
+  it.each([
+    ['walmart', 'FY2027 Q3', '2026-10-31', 188835, 7770, null, '2026-11-19', '2026-11-30', 'wmt-20261031.htm'],
+    ['cisco', 'FY2027 Q1', '2026-10-24', 18517, 5598, 2423, '2026-11-12', '2026-11-17', 'csco-20261024.htm'],
+  ] as const)('links %s figures to the filed 10-Q without re-dating the announcement', (id, period, end, sales, profit, rd, first, filed, document) => {
+    const record = company(id);
+    const rows = record.quarterly.filter(point => point.period === period);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ periodEnd: end, revenue: sales * 1e6, operatingProfit: profit * 1e6,
+      researchAndDevelopment: rd === null ? null : rd * 1e6, employees: null });
+    const ref = resolveCompanyReportReference(record, rows[0]);
+    expect(ref).toMatchObject({ exact: true, publishedAt: filed });
+    expect(new URL(ref.sourceUrl).pathname.split('/').pop()).toBe(document);
+    expect(companyReportEvents.filter(event => event.companyId === id && event.period === period))
+      .toEqual([expect.objectContaining({ status: 'reported', publishedAt: first })]);
+  });
+
+  it('uses the HKD closing market caps from the same fiscal end for Xiaomi and Meituan', () => {
+    for (const [id, value] of [['xiaomi', 649621782169], ['meituan', 442521011315]] as const) {
+      expect(last(companySeries(company(id), 'quarterly')).marketCap)
+        .toMatchObject({ periodEnd: '2026-09-30', value, currency: 'HKD' });
+    }
+  });
+
+  it('reconciles Xiaomi single-quarter flows to its nine-month statement and keeps headcounts point-in-time', () => {
+    const quarters = company('xiaomi').quarterly.filter(row => row.period.startsWith('FY2026 '));
+    expect(quarters.map(row => row.employees)).toEqual([55994, 52876, 52509]);
+    for (const [field, nineMonths] of [
+      ['revenue', 315302.752], ['operatingProfit', 22754.763], ['researchAndDevelopment', 27428.236],
+    ] as const) {
+      expect(quarters.reduce((sum, p) => sum + p[field]!, 0)).toBeCloseTo(nineMonths * 1e6, 0);
+    }
   });
 
   it('matches the new period-end market caps to the quarter and keeps their original USD currency', () => {

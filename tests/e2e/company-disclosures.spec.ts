@@ -16,6 +16,8 @@ test('reviewed November reports display offline with correct fiscal periods and 
     ['alibaba', '阿里巴巴', 'FY2027 Q2', '2026-09-30'],
     ['pdd', '拼多多', 'FY2026 Q3', '2026-09-30'],
     ['walmart', '沃尔玛', 'FY2027 Q3', '2026-10-31'],
+    ['xiaomi', '小米', 'FY2026 Q3', '2026-09-30'],
+    ['meituan', '美团', 'FY2026 Q3', '2026-09-30'],
   ]) {
     await page.goto(`/companies?company=${id}&period=quarterly`);
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
