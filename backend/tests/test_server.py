@@ -771,6 +771,38 @@ class ServerDataRefreshTests(unittest.TestCase):
         self.assertEqual(server.cn_valuation_day_on_or_before(before_roll), "2026-07-30")
         self.assertEqual(server.cn_valuation_day_on_or_before(after_roll), "2026-07-31")
 
+    def test_overnight_changes_only_current_preview_and_expires_to_regular_price(self):
+        from backend.tests.test_quotes import overnight_line
+        from backend.quotes import normalize_quote_line
+        now = datetime.fromisoformat("2026-12-07T10:15:00+08:00")
+        quote = normalize_quote_line("gb_nvda", overnight_line(), int(now.timestamp() * 1000))
+        with sqlite3.connect(server.DB_PATH) as conn:
+            conn.execute("INSERT INTO fund_nav_history VALUES (?, ?, ?, ?, ?)", ("017436", "2026-12-03", 1, 0, 1))
+            conn.execute("INSERT INTO stock_daily_history VALUES (?, ?, ?, ?, ?)", ("gb_nvda", "2026-12-03", 150.57, 0, 1))
+        holding = {"sinaSymbol": "gb_nvda", "weight": 1, "currency": "CNY", "reportDate": "2026-09-30"}
+        dashboard = {"quotes": {"gb_nvda": quote}, "marketStates": {"gb_nvda": {"state": "weekend", "lastTradingDay": "2026-12-04"}}}
+        with (patch.object(server, "read_fund_holdings_from_db", return_value=[holding]),
+              patch.object(server, "universe_fund_benchmark", return_value=None)):
+            def project(when=now):
+                return server.build_fund_estimates(["017436"], current=when, dashboard_payload=dashboard)["017436"]
+            fresh = project()
+            pending, preview = fresh["pending"], fresh["preview"]
+            self.assertEqual((pending["phase"], pending["targetDate"], preview["phase"], preview["targetDate"]),
+                             ("CLOSED", "2026-12-04", "OVERNIGHT", "2026-12-07"))
+            self.assertEqual(pending["holdingContributions"][0]["priceInput"]["time"], "2026-12-05 05:00:00")
+            self.assertEqual(pending["holdingContributions"][0]["targetPrice"], 138.81)
+            item = preview["holdingContributions"][0]
+            self.assertEqual((item["basePrice"], item["targetPrice"], item["priceInput"]["date"]), (138.81, 138.16, "2026-12-07"))
+            self.assertEqual(preview["overnightUntil"], quote["overnightUntil"])
+            self.assertAlmostEqual(preview["changePercent"], (138.16 / 138.81 - 1) * 100, places=4)
+            for when in (now + timedelta(minutes=20), now.replace(hour=17)):
+                expired = project(when)
+                self.assertEqual(expired["pending"]["estimatedNav"], pending["estimatedNav"])
+                self.assertEqual((expired["preview"]["phase"], expired["preview"]["holdingContributions"][0]["targetPrice"]),
+                                 ("CLOSED", 138.81))
+            quote["tradeDate"] = "2026-12-06"
+            self.assertEqual(project()["preview"]["phase"], "CLOSED")
+
     def test_fund_estimate_snapshot_reconciles_official_nav(self) -> None:
         payload = {
             "017436": {

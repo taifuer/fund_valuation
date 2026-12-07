@@ -6,6 +6,10 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 from .performance import finite_number as number
+from .us_equities import (
+    BEIJING, NY, beijing_stamp, extended_session, is_close_print, is_us_equity,
+    overnight_until, prior_session_date, regular_print, source_time,
+)
 
 
 LINE_RE = re.compile(r'^var\s+hq_str_(\w+)="([^"]*)"')
@@ -44,24 +48,6 @@ def dated_field(fields: list[str]) -> tuple[str, str]:
     return "", ""
 
 
-def us_extended_datetime(raw: str, fallback_year: str) -> tuple[str, str | None]:
-    match = re.match(r"^([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})(AM|PM)\s+(EDT|EST)$", raw)
-    if not match or not fallback_year:
-        return "", None
-    months = {name: index for index, name in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), start=1)}
-    month = months.get(match.group(1))
-    if month is None or not 1 <= int(match.group(3)) <= 12:
-        return "", None
-    hour = int(match.group(3)) % 12 + (12 if match.group(5) == "PM" else 0)
-    offset = "-04:00" if match.group(6) == "EDT" else "-05:00"
-    try:
-        local = datetime.fromisoformat(f"{fallback_year}-{month:02d}-{int(match.group(2)):02d}T{hour:02d}:{match.group(4)}:00{offset}")
-    except ValueError:
-        return "", None
-    session = "pre" if hour * 60 + int(match.group(4)) < 570 else "post" if hour >= 16 else None
-    return local.astimezone(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M:%S"), session
-
-
 def normalize_quote_line(symbol: str, line: str, captured_at: int) -> dict[str, Any] | None:
     match = LINE_RE.match(line.strip())
     if not match:
@@ -75,27 +61,37 @@ def normalize_quote_line(symbol: str, line: str, captured_at: int) -> dict[str, 
     regular_price: float | None = None
     regular_change: float | None = None
     regular_time = ""
+    equity_fields: dict[str, Any] = {}
 
     if symbol.startswith("gb_") and len(fields) >= 27:
         price, change_percent, previous_close = number(fields[1]), number(fields[2]), number(fields[26])
         quote_time = fields[3]
         session = "regular"
         regular_price, regular_change, regular_time = price, change_percent, quote_time
-        if len(fields) > 29:
-            extended_price = number(fields[21])
-            extended_change = number(fields[22])
-            extended_time, extended_session = us_extended_datetime(fields[24], fields[29] or quote_time[:4])
-            if extended_price and extended_session and extended_time:
-                price = extended_price
-                quote_time = extended_time
-                session = extended_session
-                if regular_price:
-                    previous_close = regular_price
-                    change_percent = (
-                        extended_change
-                        if extended_change is not None
-                        else (extended_price - regular_price) / regular_price * 100
-                    )
+        if is_us_equity(symbol):
+            # [3] is the package update, [24] the extended print, [25] the regular print.
+            package = beijing_stamp(quote_time)
+            anchor = package or datetime.fromtimestamp(captured_at / 1000, BEIJING)
+            regular = regular_print(fields[25], package, anchor)
+            regular_time = quote_time = regular.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S") if regular else ""
+            if regular:
+                day = regular.astimezone(NY).date().isoformat()
+                equity_fields.update(regularTradeDate=day, tradeDate=day, regularPreviousClose=previous_close)
+            extended = source_time(fields[24], anchor)
+            trade = extended_session(extended) if extended else None
+            if trade and trade[0] == "overnight" and (
+                    not regular or not is_close_print(regular) or equity_fields["regularTradeDate"] != prior_session_date(trade[1])):
+                trade = None
+            ext_price = number(fields[21])
+            if (trade and extended and regular and regular < extended <= anchor and
+                    regular_price and regular_price > 0 and ext_price and ext_price > 0):
+                session, equity_fields["tradeDate"] = trade
+                if session == "overnight":
+                    equity_fields["overnightUntil"] = overnight_until(extended, trade[1])
+                price, previous_close = ext_price, regular_price
+                quote_time = extended.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
+                reported = number(fields[22])
+                change_percent = reported if session != "overnight" and reported is not None else (price / previous_close - 1) * 100
     elif symbol.startswith("s_") and len(fields) >= 4:
         price = number(fields[1])
         change = number(fields[2])
@@ -165,6 +161,7 @@ def normalize_quote_line(symbol: str, line: str, captured_at: int) -> dict[str, 
         **({"regularPrice": regular_price} if regular_price is not None else {}),
         **({"regularChangePercent": regular_change} if regular_change is not None else {}),
         **({"regularTime": regular_time} if regular_time else {}),
+        **equity_fields,
     }
 
 

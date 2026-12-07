@@ -6,7 +6,8 @@ import type {
   QuoteData,
 } from '../types';
 import type { FundEstimate } from '../hooks/useQuotes';
-import { quoteDisplayTime } from '../displayStatus';
+import { overnightIsCurrent, quoteDisplayTime } from '../displayStatus';
+import { useQuoteExpiry } from '../hooks/useQuoteExpiry';
 import { choiceFromSearch, expandedFundCodeFromPathname, replaceSearchParams } from '../routing';
 import styles from './FundCard.module.css';
 
@@ -199,6 +200,7 @@ const FundCard = memo(function FundCard({
   }
   const rankStyle = RANK_STYLE[rank];
   const officialOnly = fund.estimateMode === 'official';
+  useQuoteExpiry(estimate?.projections?.preview?.overnightUntil);
   const compositeBenchmark = Boolean(fund.benchmark?.components?.length);
   const titleNode = (
     <div className={styles.topRow}>
@@ -298,7 +300,8 @@ const FundCard = memo(function FundCard({
   const displayNav = projection?.estimatedNav ?? (compositeBenchmark ? null : normalizedNAV);
   const displayChange = projection?.changePercent ?? (compositeBenchmark ? 0 : normalizedChange);
   const unavailableEstimateLabel = compositeBenchmark && !projection ? '代理准备中' : '数据不足';
-  const displayState = projection?.phase ?? legacyEstimateState;
+  const phase = projection?.phase ?? legacyEstimateState;
+  const displayState = phase === 'OVERNIGHT' && !overnightIsCurrent(projection?.overnightUntil) ? 'STALE' : phase;
   const estimateKindLabel = projection
     ? `${formatDate(projection.targetDate)} ${projection.kind === 'pending' ? '待公布' : '实时参考'}`
     : '实时估算';
@@ -310,7 +313,7 @@ const FundCard = memo(function FundCard({
   const estimateIsPrimary = !officialOnly && sortMode !== 'official';
   const tagCls = displayState === 'LIVE'
     ? styles.estLiveTagUp
-    : displayState === 'PRE' || displayState === 'POST'
+    : displayState === 'PRE' || displayState === 'POST' || displayState === 'OVERNIGHT'
       ? styles.estLiveTagExtended
     : displayState === 'PARTIAL'
       ? styles.estLiveTagPartial
@@ -319,6 +322,8 @@ const FundCard = memo(function FundCard({
     LIVE: '实时',
     PRE: '盘前',
     POST: '盘后',
+    OVERNIGHT: '夜盘',
+    STALE: '延迟',
     PARTIAL: '部分',
     CLOSED: '已收盘',
   }[displayState];

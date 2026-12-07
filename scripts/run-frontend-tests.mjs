@@ -9,7 +9,7 @@ import ts from 'typescript';
 const outDir = await mkdtemp(join(tmpdir(), 'fund-valuation-frontend-tests-'));
 process.once('exit', () => rmSync(outDir, { recursive: true, force: true }));
 
-async function importTsModule(relativePath, name, replacements = {}) {
+async function compileTsModule(relativePath, name, replacements = {}) {
   const sourcePath = new URL(relativePath, import.meta.url);
   const source = await readFile(sourcePath, 'utf8');
   const compiled = ts.transpileModule(source, {
@@ -25,8 +25,10 @@ async function importTsModule(relativePath, name, replacements = {}) {
   }
   const outFile = join(outDir, `${name}.${Date.now()}.mjs`);
   await writeFile(outFile, outputText, 'utf8');
-  return import(pathToFileURL(outFile).href);
+  return pathToFileURL(outFile).href;
 }
+
+async function importTsModule(...args) { return import(await compileTsModule(...args)); }
 
 const { futuresPriceComparable, shouldUseFuturesQuote } = await importTsModule(
   '../src/components/IndexCards.logic.ts',
@@ -68,7 +70,13 @@ const httpSource = await readFile(new URL('../src/http.ts', import.meta.url), 'u
 await writeFile(httpPath, ts.transpileModule(httpSource, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText, 'utf8');
+const universePath = join(outDir, 'universe.mjs');
+await writeFile(universePath, `export default ${await readFile(new URL('../config/universe.json', import.meta.url), 'utf8')};`);
+const constantsUrl = await compileTsModule('../src/constants.ts', 'constants', {
+  "from '../config/universe.json';": `from '${pathToFileURL(universePath).href}';`,
+});
 const { parseSinaVar } = await importTsModule('../src/api.ts', 'api', {
+  "from './constants';": `from '${constantsUrl}';`,
   "from './http';": `from '${pathToFileURL(httpPath).href}';`,
   "from './quoteMath';": `from '${pathToFileURL(quoteMathPath).href}';`,
   "from './quoteCapabilities';": `from '${pathToFileURL(quoteCapabilitiesPath).href}';`,

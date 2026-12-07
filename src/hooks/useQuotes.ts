@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import type { QuoteData, FundNavData, FxRateData, Fund, FundPurchaseData, FundReturnSummary, MarketStateData, FundEstimateResult } from '../types';
+import type { QuoteData, FundNavData, FxRateData, Fund, FundPurchaseData, FundReturnSummary, MarketStateData, FundEstimateResult, FundEstimatePhase } from '../types';
 import { fetchFundCardSnapshot, fetchFundReturnSummaries } from '../api';
 import { FUNDS } from '../constants';
 import { pickPollInterval } from '../marketHours';
 import { startAdaptivePolling } from '../polling';
-
-type EstimateState = 'LIVE' | 'PRE' | 'POST' | 'PARTIAL' | 'CLOSED';
 
 export interface FundEstimate {
   fundCode: string;
@@ -34,7 +32,7 @@ export interface FundEstimate {
   /** Holdings whose FX rate could not be fetched; their FX change defaulted to 0. */
   missingFxCount: number;
   lastUpdated: number | null;
-  estimateState: EstimateState;
+  estimateState: FundEstimatePhase;
   currencyChanges: Record<string, number>;
   /** Date-aligned server estimates; no independent browser estimate. */
   projections: FundEstimateResult | null;

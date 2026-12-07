@@ -1,7 +1,11 @@
 import { getMarketState, type MarketState } from './marketHours';
 import type { MarketStateData, QuoteData } from './types';
 
-export type QuoteDisplayState = MarketState | 'futuresLive' | 'pre' | 'post' | 'stale';
+export type QuoteDisplayState = MarketState | 'futuresLive' | 'pre' | 'post' | 'overnight' | 'stale';
+
+export function overnightIsCurrent(until: number | undefined, now = Date.now()): boolean {
+  return until != null && now < until;
+}
 
 export function formatQuoteTime(value: string): string {
   const datetimeMatch = value.match(/^\d{4}-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
@@ -64,6 +68,9 @@ export function quoteDisplayState({
 }): QuoteDisplayState {
   const fresh = quoteIsFresh(quote);
   if (futuresLive) return fresh ? 'futuresLive' : 'stale';
+  if (quote.session === 'overnight') {
+    return quote.dateReliable && overnightIsCurrent(quote.overnightUntil) ? 'overnight' : 'stale';
+  }
   if (quote.session === 'pre' && fresh) return 'pre';
   if (quote.session === 'post' && fresh) return 'post';
   if (marketState === 'live' && fresh) return 'live';
@@ -76,6 +83,7 @@ export function displayStateLabel(state: QuoteDisplayState): string {
   if (state === 'live') return 'LIVE';
   if (state === 'pre') return '盘前';
   if (state === 'post') return '盘后';
+  if (state === 'overnight') return '夜盘';
   if (state === 'stale') return '延迟';
   if (state === 'break') return '午间休市';
   if (state === 'holiday') return '假期休市';

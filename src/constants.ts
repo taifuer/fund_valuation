@@ -11,6 +11,8 @@ function fundConfigs(value: unknown): Fund[] {
 }
 
 export const INDICES = indexConfigs(universe.indices);
+export const US_CASH_INDEX_SYMBOLS = new Set([...INDICES, ...indexConfigs(universe.rankingIndices)]
+  .map(item => item.sinaSymbol).filter(symbol => symbol.startsWith('gb_')));
 export const MARKET_ASSETS = indexConfigs(universe.marketAssets);
 export const ETF_ASSETS = indexConfigs(universe.etfAssets);
 export const RANKING_INDICES = indexConfigs(universe.rankingIndices).filter(item => item.recentEnabled !== false);

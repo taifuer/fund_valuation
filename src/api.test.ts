@@ -152,34 +152,22 @@ describe('dashboard API contract', () => {
     expect(parsed?.data.time).toBe('2026-07-02 14:33:00');
   });
 
-  it('uses the regular close as the US post-market change basis', () => {
-    const parsed = parseSinaVar(
-      'var hq_str_gb_amd="AMD,518.5800,7.00,2026-08-05 08:14:57,33.9400,504.0000,'
-      + '530.1300,502.2000,584.7300,149.2200,48463564,29657103,845596879891,3.08,'
-      + '168.370000,0.00,0.00,0.00,0.00,1630600640,73,472.8504,-8.82,-45.73,'
-      + 'Aug 04 07:59PM EDT,Aug 04 04:00PM EDT,484.6400,11354303,1,2026,0,0,0,0,0,0";',
-      new Date('2026-08-05T08:15:00+08:00').getTime(),
-    );
-
-    expect(parsed?.data).toMatchObject({
-      price: 472.85,
-      previousClose: 518.58,
-      changePercent: -8.82,
-      regularPrice: 518.58,
-      session: 'post',
-    });
+  it.each(['overnight', 'pre', 'post'])('retains the worker %s print and independent regular close', session => {
+    const now = Date.parse('2026-12-07T10:15:00+08:00');
+    const raw = { price: 138.16, previousClose: 138.81, changePercent: -0.47, regularPrice: 138.81,
+      session, time: '2026-12-07 10:14:00', regularTime: '2026-12-05 05:00:00',
+      tradeDate: '2026-12-07', regularTradeDate: '2026-12-04', overnightUntil: now + 19 * 60_000 };
+    const snapshot = parseDashboardSnapshotPayload({ schemaVersion: 1, quotes: { gb_nvda: raw } }, ['gb_nvda'], now);
+    expect(snapshot.quotes.get('gb_nvda')).toMatchObject(raw);
   });
 
-  it('computes the US post-market change when the upstream percent is missing', () => {
-    const parsed = parseSinaVar(
-      'var hq_str_gb_amd="AMD,518.5800,7.00,2026-08-05 08:14:57,33.9400,504.0000,'
-      + '530.1300,502.2000,584.7300,149.2200,48463564,29657103,845596879891,3.08,'
-      + '168.370000,0.00,0.00,0.00,0.00,1630600640,73,472.8504,,-45.73,'
-      + 'Aug 04 07:59PM EDT,Aug 04 04:00PM EDT,484.6400,11354303,1,2026,0,0,0,0,0,0";',
-      new Date('2026-08-05T08:15:00+08:00').getTime(),
-    );
-
-    expect(parsed?.data.changePercent).toBeCloseTo((472.8504 / 518.58 - 1) * 100);
+  it('does not use raw extended fields for a cash index or infer a stock quote without its worker snapshot', () => {
+    const fields = Array(30).fill('');
+    Object.assign(fields, { 1: '100', 2: '1', 3: '2026-12-05 05:00:00', 21: '112', 22: '12',
+      24: 'Dec 06 09:14PM EST', 25: 'Dec 04 04:00PM EST', 26: '99' });
+    const parse = (symbol: string) => parseSinaVar(`var hq_str_${symbol}="${fields.join(',')}";`, Date.now());
+    expect(parse('gb_ndx')?.data).toMatchObject({ price: 100, session: 'regular' });
+    expect(parse('gb_nvda')).toBeNull();
   });
 
   it('parses backend-adapted Japanese and Korean equity quotes', () => {

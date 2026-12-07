@@ -8,7 +8,10 @@ export interface QuoteData {
   regularPrice?: number;
   regularChangePercent?: number;
   regularTime?: string;
-  session?: 'regular' | 'pre' | 'post';
+  regularTradeDate?: string;
+  tradeDate?: string;
+  session?: 'regular' | 'pre' | 'post' | 'overnight';
+  overnightUntil?: number;
   time: string; // 行情更新时间
   dateReliable: boolean;
   fetchedAt: number;
@@ -89,14 +92,15 @@ export interface FundValuationBasis {
   fxRates: Record<string, { date: string; rate: number }>;
 }
 
-export type FundEstimatePhase = 'LIVE' | 'PRE' | 'POST' | 'PARTIAL' | 'CLOSED';
+export type FundEstimatePhase = 'LIVE' | 'PRE' | 'POST' | 'OVERNIGHT' | 'PARTIAL' | 'CLOSED';
 
 export interface EstimateInput {
   date?: string;
   time?: string;
   source?: string;
   fetchedAt?: number;
-  session?: 'live' | 'pre' | 'post' | 'closed';
+  session?: 'live' | 'pre' | 'post' | 'overnight' | 'closed';
+  overnightUntil?: number;
   stale?: boolean;
 }
 
@@ -149,6 +153,7 @@ export interface FundEstimateProjection {
     reason: string;
   };
   phase: FundEstimatePhase;
+  overnightUntil?: number;
   complete: boolean;
   asOf: number;
   quoteAsOf?: number;

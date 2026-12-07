@@ -33,6 +33,8 @@ from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import Forbidden, HTTPException, TooManyRequests
 
 from .config import (
+    HOLIDAYS_FILE,
+    load_holiday_years as _load_holidays_json,
     archived_market_return_items,
     configured_fund_codes as universe_fund_codes,
     configured_market_quote_symbols,
@@ -53,6 +55,10 @@ from .performance import (
     history_risk_metrics, parse_sina_adjustments, history_cutoff, daily_range_covered,
 )
 from .quotes import normalize_quote_text
+from .us_equities import (
+    BEIJING, EXTENDED_MAX_AGE, beijing_stamp, extended_session, is_close_print, is_core_print,
+    is_us_equity, overnight_until, regular_print,
+)
 from .contracts import API_SCHEMA_VERSION, DASHBOARD_SCHEMA_VERSION, validate_dashboard_payload
 from .observability import REQUEST_METRICS, log_event, task_run, worker_task_snapshot
 from .security import configured_token, validate_security_configuration
@@ -229,41 +235,6 @@ def ensure_storage() -> None:
     validate_security_configuration()
     ensure_database_storage()
     ensure_market_calendar_seeded()
-
-
-# Holiday data is keyed by year. Add a new year block here when the year rolls
-# over; unknown years fall back to an empty set (weekend-only detection), so the
-# calendar degrades gracefully instead of breaking on Jan 1.
-# Market holiday & half-day data is shipped as application configuration rather
-# than runtime storage. Keeping it outside DATA_DIR prevents a database volume
-# or custom FUND_VALUATION_DATA_DIR from hiding the calendar in production.
-HOLIDAYS_FILE = Path(os.environ.get(
-    "FUND_VALUATION_HOLIDAYS_FILE",
-    ROOT_DIR / "config" / "holidays.json",
-))
-_HOLIDAYS_JSON_CACHE: dict[str, Any] | None = None
-_HOLIDAYS_JSON_GUARD = threading.Lock()
-
-
-def _load_holidays_json() -> dict[str, Any]:
-    """Load and cache config/holidays.json. Returns {} if the file is missing or
-    malformed (callers then degrade to weekend-only)."""
-    global _HOLIDAYS_JSON_CACHE
-    if _HOLIDAYS_JSON_CACHE is not None:
-        return _HOLIDAYS_JSON_CACHE
-    with _HOLIDAYS_JSON_GUARD:
-        if _HOLIDAYS_JSON_CACHE is not None:
-            return _HOLIDAYS_JSON_CACHE
-        loaded: dict[str, Any] = {}
-        try:
-            text = HOLIDAYS_FILE.read_text(encoding="utf-8")
-            data = json.loads(text)
-            if isinstance(data, dict) and isinstance(data.get("years"), dict):
-                loaded = data["years"]
-        except (OSError, json.JSONDecodeError) as exc:
-            print(f"[holidays] failed to load {HOLIDAYS_FILE}: {exc}", flush=True)
-        _HOLIDAYS_JSON_CACHE = loaded
-        return loaded
 
 
 def _holidays_for(market: str, year: int) -> set[str]:
@@ -1564,7 +1535,7 @@ def quote_snapshot_bucket(now: datetime) -> int:
     return timestamp - timestamp % bucket_seconds
 
 
-def parse_quote_snapshot_line(symbol: str, line: str) -> tuple[float | None, float | None, float | None, str]:
+def parse_quote_snapshot_line(symbol: str, line: str, captured: datetime) -> tuple[float | None, float | None, float | None, str]:
     match = re.match(r'^var\s+hq_str_\w+="([^"]*)"', line)
     if not match:
         return None, None, None, ""
@@ -1618,6 +1589,10 @@ def parse_quote_snapshot_line(symbol: str, line: str) -> tuple[float | None, flo
         quote_time = f"{quote_date.replace('/', '-')} {candidate}".strip()
     elif symbol.startswith("gb_") and len(fields) > 3:
         quote_time = fields[3]
+        if is_us_equity(symbol) and len(fields) > 25:
+            package = beijing_stamp(quote_time)
+            regular = regular_print(fields[25], package, package or captured)
+            quote_time = regular.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S") if regular else ""
     return price, previous_close, change_percent, quote_time
 
 
@@ -1657,7 +1632,7 @@ def store_quote_snapshots(
     for symbol in symbols:
         raw_line = raw_lines.get(symbol, "")
         sanitized_line = sanitized_lines.get(symbol, "")
-        price, previous_close, change_percent, quote_time = parse_quote_snapshot_line(symbol, sanitized_line)
+        price, previous_close, change_percent, quote_time = parse_quote_snapshot_line(symbol, sanitized_line, now)
         state = states.get(symbol, {})
         validation_status, validation_message = snapshot_validation(
             symbol, price, previous_close, change_percent, quote_time, state,
@@ -3193,6 +3168,7 @@ def build_fund_estimates(
     current_fx = parse_dashboard_fx_rates(str(dashboard.get("fxText") or ""))
     as_of = int(dashboard.get("generatedAt") or now_ms())
     preview_target = cn_valuation_day_on_or_before(now)
+    us_session_now = extended_session(now)
     if not preview_target:
         return {}
 
@@ -3331,13 +3307,32 @@ def build_fund_estimates(
             if not isinstance(raw, dict) or raw.get("dateReliable") is False:
                 return None
             session = str(raw.get("session") or "regular")
-            if include_extended:
+            use_extended = False
+            trade = None
+            if session in {"overnight", "pre", "post"} and include_extended and is_us_equity(symbol):
+                stamp = beijing_stamp(str(raw.get("time") or ""))
+                trade = extended_session(stamp) if stamp else None
+                use_extended = bool(
+                    stamp and trade and trade == us_session_now and trade[0] == session
+                    and raw.get("tradeDate", trade[1]) == trade[1]
+                    and timedelta(0) <= now - stamp < EXTENDED_MAX_AGE
+                    and (session != "overnight" or trade[1] == target)
+                )
+            if session != "regular" and not use_extended:
+                # Extended previousClose is the regular price, not its previous close.
+                value = safe_float(raw.get("regularPrice"))
+                quote_time = str(raw.get("regularTime") or "")
+                regular = beijing_stamp(quote_time)
+                if not regular or not is_core_print(regular):
+                    return None
+            else:
                 value = safe_float(raw.get("price"))
                 quote_time = str(raw.get("time") or "")
-            else:
-                value = safe_float(raw.get("regularPrice")) if session in {"pre", "post"} else safe_float(raw.get("price"))
-                quote_time = str(raw.get("regularTime") or raw.get("time") or "")
-            quote_day = quote_market_date(symbol, quote_time)
+            if not include_extended and is_us_equity(symbol):
+                close = beijing_stamp(quote_time)
+                if not close or not is_close_print(close):
+                    return None
+            quote_day = trade[1] if use_extended and trade else quote_market_date(symbol, quote_time)
             market = market_key_for_symbol(symbol) or ""
             expected_dates: set[str] = set()
             if include_extended:
@@ -3346,13 +3341,8 @@ def build_fund_estimates(
                 state = states.get(symbol)
                 if isinstance(state, dict) and state.get("lastTradingDay"):
                     expected_dates.add(str(state["lastTradingDay"]))
-                if session == "pre" and market in MARKET_CALENDARS:
-                    calendar = MARKET_CALENDARS[market]
-                    local = now.astimezone(ZoneInfo(str(calendar["timezone"])))
-                    local_day = local.strftime("%Y-%m-%d")
-                    row = market_calendar_row(market, local_day)
-                    if row and row["status"] in {"open", "half_day"}:
-                        expected_dates.add(local_day)
+                if use_extended and trade:
+                    expected_dates.add(trade[1])
             elif expected := market_value_date_on_or_before(market, target):
                 expected_dates.add(expected)
             if not expected_dates:
@@ -3361,19 +3351,22 @@ def build_fund_estimates(
             if not value or value <= 0 or quote_day not in expected_dates:
                 return None
             state = states.get(symbol) or {}
-            observed_session = session if include_extended and session in {'pre', 'post'} else (
+            observed_session = session if use_extended else (
                 'live' if state.get('state') == 'live' and quote_day == now.astimezone(ZoneInfo(str(MARKET_CALENDARS[market]['timezone']))).date().isoformat()
                 else 'closed'
             )
             remember_input('stock', symbol, target, value, quote_day, str(raw.get('source') or 'quote'),
                            quote_time=quote_time, fetched_at=int(raw.get('fetchedAt') or as_of), session=observed_session)
+            if observed_session == "overnight":
+                input_meta[('stock', symbol, target, value)]["overnightUntil"] = overnight_until(stamp, quote_day)
             return value
 
         def quote_previous_close(symbol: str, target: str) -> float | None:
             raw = quotes.get(symbol)
             if not isinstance(raw, dict) or raw.get("dateReliable") is False:
                 return None
-            quote_time = str(raw.get("time") or raw.get("regularTime") or "")
+            extended = raw.get("session") in {"overnight", "pre", "post"}
+            quote_time = str((raw.get("regularTime") if extended else raw.get("time")) or "")
             quote_day = quote_market_date(symbol, quote_time)
             market = market_key_for_symbol(symbol)
             if not quote_day or not market:
@@ -3383,7 +3376,7 @@ def build_fund_estimates(
                 (datetime.fromisoformat(quote_day) - timedelta(days=1)).strftime("%Y-%m-%d"),
             )
             expected_day = market_value_date_on_or_before(market, target)
-            value = safe_float(raw.get("previousClose"))
+            value = safe_float(raw.get("regularPreviousClose") if extended else raw.get("previousClose"))
             if previous_day != expected_day or not value or value <= 0:
                 return None
             remember_input('stock', symbol, target, value, previous_day, 'quote-previous-close',
@@ -3630,26 +3623,10 @@ def build_fund_estimates(
                 )
                 calibration_contribution = (calibrated_return - raw_daily_return) * 100
                 complete = all(market_completed_valuation_date(market, target, now) for market in required_markets)
-                quote_sessions = {
-                    str(raw.get("session") or "regular")
-                    for holding in supported
-                    if isinstance((raw := quotes.get(str(holding.get("sinaSymbol") or ""))), dict)
-                }
-                live_market = any(
-                    isinstance(states.get(str(holding.get("sinaSymbol") or "")), dict)
-                    and states[str(holding.get("sinaSymbol") or "" )].get("state") == "live"
-                    for holding in supported
+                sessions = {item["priceInput"].get("session") for item in holding_contributions}
+                phase = "CLOSED" if complete else next(
+                    (session.upper() for session in ("live", "overnight", "pre", "post") if session in sessions), "CLOSED"
                 )
-                if complete:
-                    phase = "CLOSED"
-                elif "pre" in quote_sessions:
-                    phase = "PRE"
-                elif live_market:
-                    phase = "LIVE"
-                elif "post" in quote_sessions:
-                    phase = "POST"
-                else:
-                    phase = "PRE"
                 quality_reasons: list[str] = []
                 if cumulative['model'] == 'coverageNormalizedFallback':
                     quality_reasons.append('coverageFallback')
@@ -3720,6 +3697,8 @@ def build_fund_estimates(
                     "inputSignature": input_signature,
                     "calibration": calibration,
                     "phase": phase,
+                    **({"overnightUntil": max(item["priceInput"].get("overnightUntil", 0) for item in holding_contributions)}
+                       if phase == "OVERNIGHT" else {}),
                     "complete": complete,
                     "asOf": as_of,
                     "quoteAsOf": max(quote_timestamps, default=0),

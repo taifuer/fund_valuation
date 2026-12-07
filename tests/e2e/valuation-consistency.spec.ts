@@ -20,8 +20,15 @@ test.beforeEach(async ({ page }) => {
       }],
     };
     const official = { code: '017436', navDate: '2026-10-09', nav: 1, officialChange: 0.5 };
+    const overnightUntil = Date.parse('2026-12-07T17:00:00+08:00');
+    const preview = { ...projected, phase: 'OVERNIGHT', targetDate: '2026-12-07', overnightUntil,
+      quoteAsOf: Date.parse('2026-12-07T16:55:00+08:00'),
+      holdingContributions: projected.holdingContributions.map(item => ({ ...item, priceInput: {
+        date: '2026-12-07', time: '2026-12-07 16:55:00', session: 'overnight', source: 'quote', overnightUntil,
+      } })),
+    };
     const estimate = { code: '017436', modelVersion: 'date_aligned_benchmark_v3', officialNavDate: official.navDate,
-      officialNav: 1, officialChange: 0.5, holdingReportDate: '2026-06-30', preview: projected,
+      officialNav: 1, officialChange: 0.5, holdingReportDate: '2026-06-30', preview,
       pending: { ...projected, kind: 'pending', targetDate: '2026-10-09', phase: 'CLOSED', complete: true },
       holdings: [{ symbol: 'AAPL', name: 'Apple', sinaSymbol: 'gb_aapl', currency: 'USD', weight: 0.5, reportDate: '2026-06-30' }],
       holdingQuotes: {}, holdingMarketStates: {},
@@ -37,6 +44,19 @@ test.beforeEach(async ({ page }) => {
     ] } });
     return route.fulfill({ json: {} });
   });
+});
+
+test('only the preview and its actual overnight holding show the night session; cached labels expire', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-07T16:58:00+08:00') });
+  await page.goto('/funds/017436?tab=holdings&strategy=active');
+  const card = page.locator('#fund-017436');
+  await expect(card.getByText('夜盘', { exact: true })).toHaveCount(2);
+  await expect(card.getByTitle(/美股交易日 2026-12-07/)).toHaveText('12/07 16:55');
+  await page.clock.fastForward(2 * 60_000);
+  await expect(card.getByText('夜盘', { exact: true })).toHaveCount(0);
+  await expect(card.getByText('延迟', { exact: true })).toHaveCount(2);
+  await page.getByRole('button', { name: '待公布估值', exact: true }).click();
+  await expect(card.getByText('已收盘', { exact: true })).toHaveCount(2);
 });
 
 test('fund links retain estimate mode, ordering and detail tab with keyboard readings', async ({ page }, testInfo) => {

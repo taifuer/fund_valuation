@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+HOLIDAYS_FILE = Path(os.environ.get("FUND_VALUATION_HOLIDAYS_FILE", ROOT_DIR / "config" / "holidays.json"))
 UNIVERSE_FILE = ROOT_DIR / "config" / "universe.json"
 _CACHE: dict[str, Any] | None = None
 _GUARD = threading.Lock()
@@ -30,6 +33,16 @@ HISTORY_SOURCES = {
 FUND_ESTIMATE_MODES = {"holdings", "official"}
 FUND_STRATEGIES = {"active", "index"}
 FUND_BENCHMARK_COMPONENT_KINDS = {"market", "stable"}
+
+
+@lru_cache(maxsize=1)
+def load_holiday_years() -> dict[str, Any]:
+    try:
+        data = json.loads(HOLIDAYS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"[holidays] failed to load {HOLIDAYS_FILE}: {exc}", flush=True)
+        return {}
+    return data["years"] if isinstance(data, dict) and isinstance(data.get("years"), dict) else {}
 
 
 def normalize_fund_benchmark(fund: dict[str, Any]) -> dict[str, Any] | None:

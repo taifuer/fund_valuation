@@ -3,12 +3,14 @@ import type { FundEstimateProjection, Holding, MarketStateData, QuoteData } from
 import {
   displayStateLabel,
   formatQuoteTime,
+  overnightIsCurrent,
   quoteDisplayState,
   quoteDisplayTime,
   quoteMarketState,
   type QuoteDisplayState,
 } from '../displayStatus';
 import { isHoldingQuoteSupported } from '../quoteCapabilities';
+import { useQuoteExpiry } from '../hooks/useQuoteExpiry';
 import styles from './HoldingsTable.module.css';
 
 interface Props {
@@ -30,7 +32,7 @@ interface Props {
 
 function stateClassName(state: QuoteDisplayState): string {
   if (state === 'live') return styles.stateLive;
-  if (state === 'pre' || state === 'post' || state === 'futuresLive') return styles.stateExtended;
+  if (state === 'pre' || state === 'post' || state === 'overnight' || state === 'futuresLive') return styles.stateExtended;
   if (state === 'stale') return styles.stateStale;
   return styles.stateClosed;
 }
@@ -80,6 +82,11 @@ export default function HoldingsTable({
   const contributionMap = new Map(
     (projection?.holdingContributions ?? []).map((item) => [item.sinaSymbol, item]),
   );
+  const deadlines = projection?.holdingContributions?.map(item => item.priceInput?.overnightUntil)
+    ?? quotes.map(quote => quote.overnightUntil);
+  const now = Date.now();
+  useQuoteExpiry(deadlines.reduce<number | undefined>((next, t) =>
+    t && t > now && (!next || t < next) ? t : next, undefined));
   const coveragePct = projection
     ? projection.coverage * 100
     : totalConfiguredWeight > 0 ? (quoteCoverage / totalConfiguredWeight) * 100 : 0;
@@ -139,7 +146,8 @@ export default function HoldingsTable({
             const displayState = q ? quoteDisplayState({ quote: q, marketState }) : marketState;
             const input = contribution?.priceInput;
             const effectiveState: QuoteDisplayState = contribution
-              ? input?.stale ? 'stale' : input?.session ?? 'closed'
+              ? input?.stale || (input?.session === 'overnight' && !overnightIsCurrent(input.overnightUntil))
+                ? 'stale' : input?.session ?? 'closed'
               : displayState;
             const displayTime = contribution
               ? { label: input?.time ? formatQuoteTime(input.time) : shortDate(projection?.targetDate ?? ''), estimated: !input?.time }
@@ -159,7 +167,7 @@ export default function HoldingsTable({
                 <td className={styles.right}>{(h.weight * 100).toFixed(h.weight < 0.01 ? 2 : 1)}%</td>
                 <td className={styles.right}>{h.currency || '--'}</td>
                 <td className={`${styles.right} ${displayTime?.estimated ? styles.estimatedDate : ''}`}
-                  title={input?.time ? `${input.time}（北京时间）；来源 ${input.source ?? '--'}` : contribution ? '旧快照未记录实际行情时间，仅显示估值目标日' : '北京时间'}>
+                  title={input?.time ? `${input.time}（北京时间）；${input.session === 'overnight' ? `美股交易日 ${input.date}；` : ''}来源 ${input.source ?? '--'}` : contribution ? '旧快照未记录实际行情时间，仅显示估值目标日' : '北京时间'}>
                   {displayTime?.label ?? '-'}
                 </td>
                 <td className={styles.right}>{displayPrice ?? '-'}</td>

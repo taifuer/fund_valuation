@@ -4,17 +4,72 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from backend.quotes import normalize_quote_line, us_extended_datetime
+from backend.quotes import normalize_quote_line
+from backend.us_equities import NY, extended_session, source_time
 
 
 def captured_at(value: str) -> int:
     return int(datetime.fromisoformat(value).replace(tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1000)
 
 
+def overnight_line(symbol="gb_nvda", *, package="2026-12-07 10:14:19", ext="Dec 06 09:14PM EST", regular="Dec 04 04:00PM EST"):
+    fields = [""] * 30
+    for i, value in {0: symbol, 1: "138.81", 2: "-7.81", 3: package, 21: "138.16", 22: "17",
+                     24: ext, 25: regular, 26: "150.57", 29: "2026"}.items():
+        fields[i] = value
+    return f'var hq_str_{symbol}="{",".join(fields)}";'
+
+
 class QuoteNormalizationTests(unittest.TestCase):
+    def test_sunday_overnight_keeps_friday_close_and_monday_trade_date(self):
+        record = normalize_quote_line("gb_nvda", overnight_line(), captured_at("2026-12-07T10:15:00"))
+        self.assertEqual((record["price"], record["time"], record["session"], record["tradeDate"]),
+                         (138.16, "2026-12-07 10:14:00", "overnight", "2026-12-07"))
+        self.assertEqual((record["regularPrice"], record["regularTime"], record["regularTradeDate"], record["regularPreviousClose"]),
+                         (138.81, "2026-12-05 05:00:00", "2026-12-04", 150.57))
+        self.assertEqual(record["overnightUntil"], captured_at("2026-12-07T10:34:00"))
+        self.assertAlmostEqual(record["changePercent"], (138.16 / 138.81 - 1) * 100, places=4)
+        late = normalize_quote_line("gb_nvda", overnight_line(package="2026-12-07 16:55:31", ext="Dec 07 03:55AM EST"),
+                                    captured_at("2026-12-07T16:56:00"))
+        self.assertEqual(late["overnightUntil"], captured_at("2026-12-07T17:00:00"))
+
+    def test_extended_print_cannot_replace_newer_regular_or_invent_a_regular_close(self):
+        now = captured_at("2026-12-07T23:01:00")
+        for ext in ("Dec 07 09:15AM EST", "Dec 07 04:15PM EST"):
+            record = normalize_quote_line("gb_nvda", overnight_line(package="2026-12-07 23:00:00", ext=ext, regular="Dec 07 10:00AM EST"), now)
+            self.assertEqual((record["price"], record["session"], record["time"]), (138.81, "regular", "2026-12-07 23:00:00"))
+        record = normalize_quote_line("gb_nvda", overnight_line(regular=""), now)
+        self.assertFalse(record["dateReliable"])
+        self.assertNotIn("regularTime", record)
+        for regular in ("Dec 03 04:00PM EST", "Dec 04 11:15AM EST"):
+            record = normalize_quote_line("gb_nvda", overnight_line(regular=regular), now)
+            self.assertEqual((record["price"], record["session"]), (138.81, "regular"))
+        for symbol in ("gb_ndx", "gb_dji", "gb_inx", "gb_ixic", "gb_sox", "gb_rut", "gb_oex"):
+            record = normalize_quote_line(symbol, overnight_line(symbol), now)
+            self.assertEqual((record["price"], record["session"]), (138.81, "regular"))
+
+    def test_session_boundaries_holidays_and_daylight_saving(self):
+        cases = {
+            "2026-12-03 21:30": None, "2026-12-06 20:59": None,
+            "2026-12-06 21:00": ("overnight", "2026-12-07"), "2026-12-07 00:00": ("overnight", "2026-12-07"),
+            "2026-12-07 03:59": ("overnight", "2026-12-07"), "2026-12-07 04:00": ("pre", "2026-12-07"),
+            "2026-12-07 09:30": None, "2026-12-07 16:00": ("post", "2026-12-07"), "2026-12-07 20:00": None,
+            "2026-12-11 21:00": None, "2026-12-12 02:00": None, "2026-12-12 21:15": None,
+            "2026-12-24 13:15": ("post", "2026-12-24"), "2026-12-24 17:00": None, "2026-12-24 21:00": None,
+            "2027-01-17 21:00": None, "2027-01-18 21:00": ("overnight", "2027-01-19"),
+            "2027-03-14 21:00": ("overnight", "2027-03-15"),
+        }
+        for stamp, expected in cases.items():
+            with self.subTest(stamp=stamp):
+                self.assertEqual(extended_session(datetime.fromisoformat(stamp).replace(tzinfo=NY)), expected)
+        self.assertEqual(source_time("Dec 31 04:00PM EST", datetime(2027, 1, 4, tzinfo=NY)).year, 2026)
+        summer = source_time("Mar 14 09:00PM EDT", datetime(2027, 3, 15, tzinfo=NY))
+        self.assertEqual(summer.astimezone(ZoneInfo("Asia/Shanghai")).isoformat(), "2027-03-15T09:00:00+08:00")
+        self.assertIsNone(source_time("Mar 14 09:00PM EST", summer))
+
     def test_invalid_extended_dates_and_non_finite_prices_are_not_quotes(self) -> None:
         for raw in ('Feb 30 2:15PM EST', 'Nov 25 9:99AM EST', 'Nov 25 25:00AM EST'):
-            self.assertEqual(us_extended_datetime(raw, '2026'), ('', None))
+            self.assertIsNone(source_time(raw, datetime(2026, 11, 25, tzinfo=NY)))
         for price in ('NaN', 'Infinity', '-Infinity'):
             self.assertIsNone(normalize_quote_line('int_nikkei', f'var hq_str_int_nikkei="Nikkei,{price},1,0.1,2026-11-25";', 1000))
 

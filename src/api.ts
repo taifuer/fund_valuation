@@ -1,4 +1,5 @@
 import { request } from './http';
+import { US_CASH_INDEX_SYMBOLS } from './constants';
 import type { LongHistoryCatalog, LongHistorySeries } from './longHistory';
 import type {
   QuoteData,
@@ -97,40 +98,6 @@ function combineBeijingDateTime(date: string, time: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(normalizedDate) ? normalizedDate : '';
 }
 
-function usExtendedBeijingDatetime(raw: string, fallbackYear: string): string {
-  const match = raw.match(/^([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})(AM|PM)\s+(EDT|EST)$/);
-  if (!match || !fallbackYear) return beijingDate();
-  const months: Record<string, number> = {
-    Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
-    Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11,
-  };
-  const month = months[match[1]];
-  if (month == null) return beijingDate();
-  let hour = Number(match[3]);
-  const minute = Number(match[4]);
-  const ampm = match[5];
-  const timezone = match[6];
-  if (ampm === 'PM' && hour !== 12) hour += 12;
-  if (ampm === 'AM' && hour === 12) hour = 0;
-  const offsetHours = timezone === 'EDT' ? 4 : 5;
-  const utcTime = Date.UTC(Number(fallbackYear), month, Number(match[2]), hour + offsetHours, minute, 0);
-  return beijingDatetimeFromTimestamp(utcTime);
-}
-
-function usExtendedSession(raw: string): 'pre' | 'post' | null {
-  const match = raw.match(/\s(\d{1,2}):(\d{2})(AM|PM)\s/);
-  if (!match) return null;
-  let hour = Number(match[1]);
-  const minute = Number(match[2]);
-  const ampm = match[3];
-  if (ampm === 'PM' && hour !== 12) hour += 12;
-  if (ampm === 'AM' && hour === 12) hour = 0;
-  const minutes = hour * 60 + minute;
-  if (minutes < 9 * 60 + 30) return 'pre';
-  if (minutes >= 16 * 60) return 'post';
-  return null;
-}
-
 function maxReasonableChangePercent(market: Market): number {
   if (market === 'global_future') return 25;
   if (market === 'cn_index' || market === 'cn_full_index' || market === 'intl_index' || market === 'hk') return 25;
@@ -167,7 +134,9 @@ export function parseSinaVar(line: string, fetchedAt: number): { symbol: string;
 
   switch (mkt) {
     case 'us':
-      if (fields.length < 27) return null;
+      // The raw fallback serves the market table. Stock trade dates and
+      // extended prints come from the authoritative worker snapshot.
+      if (fields.length < 27 || !US_CASH_INDEX_SYMBOLS.has(rawSymbol)) return null;
       price = parseFloat(fields[1]) || 0;
       previousClose = parseFloat(fields[26]) || price;
       changePct = parseFloat(fields[2]) || 0;
@@ -177,22 +146,6 @@ export function parseSinaVar(line: string, fetchedAt: number): { symbol: string;
       regularPrice = price;
       regularChangePercent = changePct;
       regularTime = date;
-      if (fields.length > 29) {
-        const extendedPrice = parseFloat(fields[21]) || 0;
-        const parsedExtendedPct = parseFloat(fields[22]);
-        const extendedTime = fields[24] || '';
-        const extendedSession = usExtendedSession(extendedTime);
-        if (extendedPrice > 0 && (extendedSession === 'pre' || extendedSession === 'post')) {
-          const extendedBasePrice = price;
-          previousClose = extendedBasePrice;
-          price = extendedPrice;
-          changePct = Number.isFinite(parsedExtendedPct)
-            ? parsedExtendedPct
-            : extendedBasePrice > 0 ? ((extendedPrice - extendedBasePrice) / extendedBasePrice) * 100 : 0;
-          date = usExtendedBeijingDatetime(extendedTime, fields[29] || date.slice(0, 4));
-          session = extendedSession;
-        }
-      }
       if (!date) {
         date = beijingDatetimeFromTimestamp(fetchedAt);
         dateReliable = false;
@@ -606,7 +559,10 @@ export function parseDashboardSnapshotPayload(
         time: String(raw.time ?? ''),
         dateReliable: raw.dateReliable !== false,
         fetchedAt: Number(raw.fetchedAt) || fetchedAt,
-        session: raw.session === 'pre' || raw.session === 'post' ? raw.session : 'regular',
+        session: raw.session === 'pre' || raw.session === 'post' || raw.session === 'overnight' ? raw.session : 'regular',
+        overnightUntil: typeof raw.overnightUntil === 'number' ? raw.overnightUntil : undefined,
+        tradeDate: typeof raw.tradeDate === 'string' ? raw.tradeDate : undefined,
+        regularTradeDate: typeof raw.regularTradeDate === 'string' ? raw.regularTradeDate : undefined,
         regularPrice: Number.isFinite(Number(raw.regularPrice)) ? Number(raw.regularPrice) : undefined,
         regularChangePercent: Number.isFinite(Number(raw.regularChangePercent)) ? Number(raw.regularChangePercent) : undefined,
         regularTime: raw.regularTime ? String(raw.regularTime) : undefined,
