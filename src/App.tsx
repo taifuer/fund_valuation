@@ -35,6 +35,7 @@ import IndexCards from './components/IndexCards';
 import FundCard from './components/FundCard';
 import PageHeading from './components/PageHeading';
 import DataNotice from './components/DataNotice';
+import githubMark from './assets/github-mark.svg';
 import styles from './App.module.css';
 
 const PerformancePage = lazy(() => import('./components/PerformancePage'));
@@ -663,9 +664,20 @@ export default function App() {
         </Suspense>
       )}
       </PageErrorBoundary>
-      <footer className={styles.footer}>
+      <footer className={styles.footer} id="site-footer">
         <div className={styles.footerInner}>
-          © {new Date().getFullYear()} <a href="https://github.com/taifuer/fund_valuation" target="_blank" rel="noreferrer">Fund Valuation</a> · 数据仅供参考，不构成投资建议
+          <span className={styles.footerCredit}>
+            © {new Date().getFullYear()}
+            <a href="https://taifua.com" target="_blank" rel="noreferrer">Fund Valuation</a>
+            <a className={styles.footerRepo} href="https://github.com/taifuer/fund_valuation"
+              target="_blank" rel="noreferrer" aria-label="GitHub 仓库" title="GitHub 仓库">
+              <img src={githubMark} width="16" height="16" alt="" />
+            </a>
+          </span>
+          <span className={styles.footerNote}>
+            <span className={styles.footerSeparator} aria-hidden="true">·</span>
+            数据仅供参考，不构成投资建议
+          </span>
         </div>
       </footer>
     </div>

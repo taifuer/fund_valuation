@@ -316,10 +316,45 @@
 }
 
 .footerInner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 3px;
   margin: 0 auto;
   max-width: var(--page-width);
-  padding: 16px var(--page-gutter);
+  padding: 14px var(--page-gutter);
   text-align: center;
+}
+
+.footerCredit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.footerRepo {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.footerRepo:is(:hover, :focus-visible) {
+  background: var(--surface-sunken);
+}
+
+.footerNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+@media (max-width: 359px) {
+  .footerInner { flex-direction: column; }
+  .footerSeparator { display: none; }
 }
 
 .footer a {
