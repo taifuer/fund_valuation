@@ -36,6 +36,31 @@ test.beforeEach(async ({ page }) => {
     } } }));
 });
 
+test('common-base chart compares only selected series and restores the selection', async ({ page }) => {
+  const assets = [asset, { ...asset, id: 'NDX', name: '纳指100' }, { ...asset, id: 'DJI', name: '道琼斯' }];
+  const requested: string[] = [];
+  await page.route('**/api/longhistory*', route => {
+    const id = new URL(route.request().url()).searchParams.get('symbol');
+    if (id) requested.push(id);
+    return route.fulfill({ json: { schemaVersion: 1, generatedAt: 1, ...(id
+      ? { asset: assets.find(a => a.id === id), points: monthly }
+      : { year: 2026, assets }) } });
+  });
+  await page.goto('/history?view=compare');
+  const chart = page.getByRole('img', { name: /同区间对比/ });
+  await expect(chart.locator('path')).toHaveCount(2);
+  expect(requested).toEqual(['INX', 'NDX']);
+  await chart.press('Home');
+  await expect(page.getByText('2021-08', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: /添加标的/ }).click();
+  await expect(chart.locator('path')).toHaveCount(3);
+  await page.reload();
+  await expect(chart.locator('path')).toHaveCount(3);
+  await page.getByRole('button', { name: '移除纳指100' }).click();
+  await expect(chart).toHaveAccessibleName('标普500、道琼斯同区间对比');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
 for (const width of [390, 320]) test(`touch range selection at ${width}px has no persistent highlight but keeps keyboard focus visible`, async ({ page, isMobile }, testInfo) => {
   test.skip(!isMobile, 'Native touch selector is only shown in the mobile layout');
   await page.setViewportSize({ width, height: 844 });
@@ -287,7 +312,7 @@ test('comparison opens from the catalog, fits ranked columns and keeps the mobil
   if (testInfo.project.name === 'mobile-chromium') await page.setViewportSize({ width: 320, height: 844 });
   const historyRequests: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/longhistory')) historyRequests.push(request.url()); });
-  await page.goto('/history?view=change');
+  await page.goto('/history?view=change&range=all');
   const table = page.getByRole('table', { name: '区间涨幅' });
   await expect(table).toContainText(`+${common.change.toFixed(2)}%`);
   await expect(table.getByRole('columnheader')).toHaveText(['排名', '名称', '涨幅*↓', '年化涨幅*', '回撤*', '起止值', '区间']);

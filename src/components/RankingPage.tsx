@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { formatReturn, returnTone } from '../historyMetrics';
 import { fetchMarketReturnSummaries } from '../api';
 import { MARKET_ASSETS, RANKING_ETFS, RANKING_INDEX_ETFS, RANKING_INDICES, RANKING_SECTOR_ETFS } from '../constants';
 import { getMarketState, marketLocalDate } from '../marketHours';
@@ -7,7 +8,7 @@ import { displayStateLabel, quoteDisplayState } from '../displayStatus';
 import TableSkeleton from './TableSkeleton';
 import DataNotice from './DataNotice';
 import RecentHistoryModal, { type RecentHistoryTarget } from './RecentHistoryModal';
-import { useFundReturnData } from '../hooks/usePageData';
+import { useFundReturnData, useRankingMarketData } from '../hooks/usePageData';
 import { choiceFromSearch, replaceSearchParams } from '../routing';
 import { FUND_FILTERS, FUND_FILTER_KEYS, matchesFundFilter, fundStrategyLabel, type FundFilter } from '../fundClassification';
 import type { FundEstimate } from '../hooks/useQuotes';
@@ -21,11 +22,7 @@ type SortDirection = 'desc' | 'asc';
 type SortKey = 'return' | 'value' | 'drawdown' | 'ratio' | 'winRate';
 
 interface Props {
-  quotes: Map<string, QuoteData>;
   funds: Fund[];
-  marketStates?: Map<string, MarketStateData>;
-  marketLoading: boolean;
-  error?: string | null;
 }
 
 interface RankingItem {
@@ -60,7 +57,7 @@ const RANGES: Array<{ key: RankingRangeKey; label: string }> = [
 ];
 
 const CATEGORIES: Array<{ key: CategoryKey; label: string }> = [
-  { key: 'all', label: '全部' },
+  { key: 'all', label: '市场' },
   { key: 'index', label: '指数' },
   { key: 'asset', label: '资产' },
   { key: 'etf', label: 'ETF' },
@@ -99,14 +96,14 @@ function historyConfigs(configs: IndexConfig[]) {
 
 function marketConfigs(category: CategoryKey, etfFilter: EtfFilterKey) {
   if (category === 'fund') return [];
-  if (category === 'index') return historyConfigs(RANKING_INDICES);
-  if (category === 'asset') return historyConfigs(MARKET_ASSETS);
+  if (category === 'index') return RANKING_INDICES;
+  if (category === 'asset') return MARKET_ASSETS;
   if (category === 'etf') {
-    if (etfFilter === 'index') return historyConfigs(RANKING_INDEX_ETFS);
-    if (etfFilter === 'sector') return historyConfigs(RANKING_SECTOR_ETFS);
-    return historyConfigs(RANKING_ETFS);
+    if (etfFilter === 'index') return RANKING_INDEX_ETFS;
+    if (etfFilter === 'sector') return RANKING_SECTOR_ETFS;
+    return RANKING_ETFS;
   }
-  return historyConfigs([...RANKING_INDICES, ...MARKET_ASSETS, ...RANKING_ETFS]);
+  return [...RANKING_INDICES, ...MARKET_ASSETS, ...RANKING_ETFS];
 }
 
 function marketReturnKey(item: IndexConfig) {
@@ -219,11 +216,6 @@ function makeFundItems(
   });
 }
 
-function formatPercent(value: number | null) {
-  if (value == null || !Number.isFinite(value)) return '--';
-  return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
-}
-
 function formatValue(value: number | null) {
   if (value == null || !Number.isFinite(value)) return '--';
   if (Math.abs(value) >= 1000) return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
@@ -277,13 +269,7 @@ function useMarketReturnRefreshTick() {
   return tick;
 }
 
-export default function RankingPage({
-  quotes,
-  funds,
-  marketStates = new Map(),
-  marketLoading,
-  error,
-}: Props) {
+export default function RankingPage({ funds }: Props) {
   const [range, setRange] = useState<RankingRangeKey>(() => choiceFromSearch(window.location.search, 'range', RANGE_KEYS, 'today'));
   const showRisk = range !== 'today';
   const [category, setCategory] = useState<CategoryKey>(() => choiceFromSearch(window.location.search, 'category', CATEGORY_KEYS, 'index'));
@@ -301,12 +287,45 @@ export default function RankingPage({
     target: RecentHistoryTarget; initialRange: HistoryRangeKey; asOf?: string;
   } | null>(null);
   const tableRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const table = tableRef.current?.querySelector('table');
+    const head = table?.tHead;
+    if (!table || !head || !window.matchMedia) return;
+    // The horizontal scroller contains CSS sticky positioning on both axes.
+    // Translate only the real header so its controls and pinned columns stay in sync.
+    const mobile = window.matchMedia('(max-width: 720px)');
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const rect = table.getBoundingClientRect();
+      const offset = Math.min(rect.height - head.offsetHeight, -rect.top);
+      head.style.setProperty('--table-offset', `${Math.round(offset)}px`);
+    };
+    const schedule = () => {
+      if (mobile.matches && !frame) frame = requestAnimationFrame(update);
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+    observer?.observe(table);
+    if (tableRef.current?.previousElementSibling) observer?.observe(tableRef.current.previousElementSibling);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    schedule();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [category, range]);
   const gesture = useRef<{ x: number; y: number; scrollLeft: number; moved: boolean } | null>(null);
   const refreshTick = useMarketReturnRefreshTick();
   const handledRefresh = useRef(refreshTick);
   const [quoteClock, setQuoteClock] = useState(Date.now);
   const shouldLoadFunds = category === 'fund';
-  const fundData = useFundReturnData(funds, shouldLoadFunds);
+  const fundData = useFundReturnData(funds, shouldLoadFunds, showRisk);
+  const configs = useMemo(() => marketConfigs(category, etfFilter), [category, etfFilter]);
+  const { quotes, marketStates, loading: marketLoading, error } =
+    useRankingMarketData(!showRisk && !shouldLoadFunds, configs);
 
   useEffect(() => {
     if (range !== 'today' || category === 'fund') return;
@@ -324,10 +343,7 @@ export default function RankingPage({
       order: sortDirection === 'desc' ? null : sortDirection,
     });
   }, [category, etfFilter, fundFilter, range, sortDirection, sortKey]);
-  const selectedMarketConfigs = useMemo(
-    () => marketConfigs(category, etfFilter),
-    [category, etfFilter],
-  );
+  const selectedMarketConfigs = useMemo(() => historyConfigs(configs), [configs]);
   const selectedMarketConfigKey = useMemo(
     () => selectedMarketConfigs.map((config) => `${config.source}:${config.symbol}`).join('|'),
     [selectedMarketConfigs],
@@ -490,7 +506,7 @@ export default function RankingPage({
         </div>
       </section>
 
-      <DataNotice loading={showSkeleton} message="近期表现加载中..." error={category === 'fund' ? fundData.error : error} />
+      <DataNotice loading={showSkeleton} message="近期表现加载中..." error={category === 'fund' ? fundData.error : showRisk ? null : error} />
       <section ref={tableRef} className={styles.tableWrap} aria-label="近期表现表格" tabIndex={0}
         onPointerDown={event => {
           gesture.current = { x: event.clientX, y: event.clientY, scrollLeft: event.currentTarget.scrollLeft, moved: false };
@@ -544,7 +560,7 @@ export default function RankingPage({
               </tr>
             )}
             {!showSkeleton && items.map((item, index) => {
-              const up = (item.returnPercent ?? 0) >= 0;
+              const tone = returnTone(item.returnPercent, styles.up, styles.down);
               const ranked = rankingValue(item, sortKey) != null;
               return (
                 <tr key={item.id} className={styles.historyRow} onClick={event => openHistory(event, item)}>
@@ -561,7 +577,7 @@ export default function RankingPage({
                         title="盘中行情，可能存在短时延迟">LIVE</span>}
                     </div>
                   </td>
-                  <td className={`${styles.numericCell} ${styles.percent} ${up ? styles.up : styles.down}`}>{formatPercent(item.returnPercent)}</td>
+                  <td className={`${styles.numericCell} ${styles.percent} ${tone}`}>{formatReturn(item.returnPercent)}</td>
                   <td className={`${styles.numericCell} ${styles.value}`}>{formatValue(item.currentValue)}</td>
                   {showRisk && <>
                     <td className={`${styles.numericCell} ${styles.risk}`}>{formatRiskMetric(item.maxDrawdownPercent)}</td>

@@ -1591,7 +1591,8 @@ def parse_quote_snapshot_line(symbol: str, line: str, captured: datetime) -> tup
         quote_time = fields[3]
         if is_us_equity(symbol) and len(fields) > 25:
             package = beijing_stamp(quote_time)
-            regular = regular_print(fields[25], package, package or captured)
+            regular = regular_print(fields[25], package, package or captured, price=price,
+                                    previous=previous_close, change=safe_float(fields[2]))
             quote_time = regular.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S") if regular else ""
     return price, previous_close, change_percent, quote_time
 
@@ -3706,7 +3707,11 @@ def build_fund_estimates(
                 }
 
             pending = projection(pending_target, "pending") if pending_target else None
-            preview = projection(preview_target, "preview") if preview_target > base_date else None
+            # Never switch to carried prices or live FX for an already settled target.
+            if pending_target == preview_target:
+                preview = {**pending, "kind": "preview"} if pending else None
+            else:
+                preview = projection(preview_target, "preview") if preview_target > base_date else None
             if not pending and not preview:
                 continue
             results[code] = {
@@ -4778,7 +4783,7 @@ def read_fund_return_summary_from_db(code: str) -> dict[str, Any] | None:
     for key, (label, days) in FUND_RETURN_RANGES.items():
         if days is None:
             year_start = f"{latest_day.year}-01-01"
-            start = point_on_or_before(year_start)
+            start = point_on_or_before(f"{latest_day.year - 1}-12-31")
             if start is None or start[0] == latest_date:
                 start = first_point_on_or_after(year_start)
         else:
@@ -4994,7 +4999,7 @@ def read_market_return_summary_from_db(source: str, symbol: str) -> dict[str, An
     for key, (label, days) in MARKET_RETURN_RANGES.items():
         if days is None:
             year_start = f"{latest_day.year}-01-01"
-            start = point_on_or_before(year_start)
+            start = point_on_or_before(f"{latest_day.year - 1}-12-31")
             if start is None or start[0] == latest_date:
                 start = first_point_on_or_after(year_start)
         else:

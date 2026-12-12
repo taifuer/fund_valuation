@@ -27,7 +27,7 @@ test('about and company pages share heading typography, gutters and header spaci
         font: getComputedStyle(element).font,
       };
     });
-    expect(layout.topGap).toBe(page.viewportSize()!.width <= 640 ? 20 : 28);
+    expect(layout.topGap).toBe(page.viewportSize()!.width <= 640 ? 12 : 28);
     expect(layout.leftOffset).toBe(0);
     if (expected) expect(layout).toEqual(expected);
     expected = layout;

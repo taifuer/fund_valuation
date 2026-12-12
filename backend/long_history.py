@@ -408,7 +408,7 @@ def publish(now: datetime | None = None) -> dict[str, Any]:
             description["note"] = "暂缺可用现货历史，不以日经期货替代。"
         payload = {"schemaVersion": 1, "asset": description, "points": points}
         store_dashboard_snapshot(payload, f"{SNAPSHOT_PREFIX}{asset['id']}")
-        catalog.append(description)
+        catalog.append({key: value for key, value in description.items() if key != 'annual'})
     payload = {"schemaVersion": 1, "assets": catalog, "year": now.year,
                "comparisons": comparison_windows(catalog, series, now.year)}
     store_dashboard_snapshot(payload, f"{SNAPSHOT_PREFIX}catalog")

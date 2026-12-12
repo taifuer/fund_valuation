@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { intervalMetrics, historyCutoff, dailyHistoryCovered } from './historyMetrics';
+import { formatReturn, returnTone, selectYearToDate, intervalMetrics, historyCutoff, dailyHistoryCovered } from './historyMetrics';
 
 describe('history performance metrics', () => {
+  it('uses a neutral, unsigned zero at display precision without treating missing data as zero', () => {
+    for (const value of [0, -0, 0.004, -0.004]) {
+      expect(formatReturn(value)).toBe('0.00%');
+      expect(returnTone(value, 'up', 'down')).toBe('');
+    }
+    expect(returnTone(-0.005, 'up', 'down')).toBe('down');
+    expect(returnTone(0.005, 'up', 'down')).toBe('up');
+    expect(formatReturn(null)).toBe('--');
+    expect(returnTone(null, 'up', 'down')).toBe('');
+  });
+  it('includes January 1 when traded and falls back to inception', () => {
+    for (const first of ['2026-01-01', '2026-01-05']) {
+      const rows = ['2025-12-30', '2025-12-31', first, '2026-12-11'].map(date => ({date}));
+      expect(selectYearToDate(rows)).toEqual(rows.slice(1));
+      expect(selectYearToDate(rows.slice(2))).toEqual(rows.slice(2));
+    }
+  });
   it('uses five calendar years, including leap days, consistently with the summaries', () => {
     expect(historyCutoff('2026-09-18', 365 * 5)).toBe('2021-09-18');
     expect(historyCutoff('2024-02-29', 365 * 5)).toBe('2019-02-28');

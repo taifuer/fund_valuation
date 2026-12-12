@@ -187,17 +187,26 @@
 }
 
 @media (max-width: 640px) {
-  .inner {
-    align-items: stretch;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px var(--page-gutter);
+  .header {
+    background: var(--surface);
+    position: sticky;
+    top: calc(var(--menu-offset) - 44px - var(--menu-height));
+    transition: top 140ms ease-out;
+    z-index: 30;
   }
 
-  .brand {
-    align-items: center;
+  .inner {
+    display: flex;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    padding: 0 var(--page-gutter) 3px;
   }
+
+  .brand { height: 44px; gap: 8px; }
+  .subtitle { display: none; }
+  .meta { --meta-space: 14px; }
+  .fxItem { font-size: 12px; }
 
   .nav {
     justify-content: center;
@@ -207,12 +216,15 @@
   .navButton {
     flex: 1 1 0;
     min-width: 0;
-    padding: 0 8px;
+    font-size: 14px;
+    line-height: 34px;
+    border: 0 solid transparent;
+    border-block-width: 5px;
+    background-clip: padding-box;
+    padding: 0 4px;
   }
 
-  .datetime {
-    text-align: center;
-  }
+  .navButtonActive { box-shadow: none; }
 
   .fxRow {
     justify-content: center;
@@ -225,6 +237,10 @@
   .titleButton {
     text-align: center;
   }
+}
+@media (max-width: 359px) {
+  .fxRow { gap: 4px; }
+  .fxItem { font-size: 11px; padding-inline: 5px; gap: 4px; }
 }
 .liveChecking {
   background: #94a3b8;

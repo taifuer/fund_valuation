@@ -469,11 +469,11 @@ describe('company fundamentals offline dataset', () => {
       .toContain('000085887726000132/csco-20260725.htm');
   });
 
-  it('includes September disclosures without filling undisclosed quarterly headcount', () => {
+  it('includes December disclosures without filling undisclosed quarterly headcount', () => {
     const expected = [
-      ['broadcom', 'FY2026 Q3', '2026-08-02', 29591, 15955, 2895, '2026-09-10'],
+      ['broadcom', 'FY2026 Q4', '2026-11-01', 35442, 19436, 2971, '2026-12-09'],
       ['oracle', 'FY2027 Q1', '2026-08-31', 19345, 6728, 2401, '2026-09-11'],
-      ['adbe', 'FY2026 Q3', '2026-08-28', 6760, 2354, 1288, '2026-09-10'],
+      ['adbe', 'FY2026 Q4', '2026-11-27', 6866, 2418, 1233, '2026-12-09'],
       ['micron', 'FY2026 Q4', '2026-09-03', 54229, 43751, 1913, '2026-10-09'],
     ] as const;
     for (const [id, period, periodEnd, revenue, profit, research, publishedAt] of expected) {
@@ -505,11 +505,11 @@ describe('company fundamentals offline dataset', () => {
     const ibm = company('ibm');
 
     expect(salesforce.quarterly[salesforce.quarterly.length - 1]).toMatchObject({
-      period: 'FY2027 Q2',
-      periodEnd: '2026-07-31',
-      revenue: 11_345_000_000,
-      operatingProfit: 2_331_000_000,
-      researchAndDevelopment: 1_687_000_000,
+      period: 'FY2027 Q3',
+      periodEnd: '2026-10-31',
+      revenue: 11_630_000_000,
+      operatingProfit: 2_657_000_000,
+      researchAndDevelopment: 1_704_000_000,
     });
     expect(ibm.quarterly.find(point => point.period === 'FY2026 Q2')).toMatchObject({
       period: 'FY2026 Q2',

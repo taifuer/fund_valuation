@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatReturn, returnTone } from '../historyMetrics';
 import { fetchFundProfiles, fetchFundPurchaseStatuses, fetchFundReturnSummaries } from '../api';
 import type { Fund, FundPurchaseData, FundRangeReturn, FundReturnRangeKey, FundReturnSummary } from '../types';
 import { fundStrategyLabel } from '../fundClassification';
@@ -45,8 +46,8 @@ function ReturnItems({ summary }: { summary: FundReturnSummary | null }) {
       {items.map((item) => (
         <span key={item.key} className={styles.returnItem}>
           <em>{item.label}</em>
-          <strong className={item.returnPercent >= 0 ? styles.returnUp : styles.returnDown}>
-            {item.returnPercent >= 0 ? '+' : ''}{item.returnPercent.toFixed(2)}%
+          <strong className={returnTone(item.returnPercent, styles.returnUp, styles.returnDown)}>
+            {formatReturn(item.returnPercent)}
           </strong>
         </span>
       ))}

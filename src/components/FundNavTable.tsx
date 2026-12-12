@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatReturn, returnTone } from '../historyMetrics';
 import { useFundHistory } from '../hooks/useFundHistory';
 import type { FundHistoryPoint } from '../types';
 import styles from './FundNavTable.module.css';
@@ -76,13 +77,12 @@ export default function FundNavTable({ fundCode }: Props) {
               </thead>
               <tbody>
                 {pageRows.map((row) => {
-                  const up = (row.changePercent ?? 0) >= 0;
                   return (
                     <tr key={row.date}>
                       <td>{formatDate(row.date)}</td>
                       <td>{row.nav.toFixed(4)}</td>
-                      <td className={up ? styles.up : styles.down}>
-                        {row.changePercent == null ? '--' : `${up ? '+' : ''}${row.changePercent.toFixed(2)}%`}
+                      <td className={returnTone(row.changePercent, styles.up, styles.down)}>
+                        {formatReturn(row.changePercent)}
                       </td>
                     </tr>
                   );

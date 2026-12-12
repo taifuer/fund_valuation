@@ -21,6 +21,19 @@ def overnight_line(symbol="gb_nvda", *, package="2026-12-07 10:14:19", ext="Dec 
 
 
 class QuoteNormalizationTests(unittest.TestCase):
+    def test_late_regular_field_is_not_an_extended_print(self):
+        for raw, expected in [('Dec 04 04:02PM EST', '2026-12-05 05:00:00'),
+                              ('Nov 27 01:02PM EST', '2026-11-28 02:00:00')]:
+            line = overnight_line(regular=raw, ext='')
+            quote = normalize_quote_line('gb_nvda', line, captured_at('2026-12-07T10:15:00'))
+            self.assertEqual(quote['regularTime'], expected)
+            self.assertEqual(quote['regularReportedTime'], expected[:-5] + '02:00')
+            self.assertEqual(quote['price'], 138.81)
+        for line in [overnight_line(regular='Dec 04 04:03PM EST'),
+                     overnight_line(regular='Dec 04 04:02PM EST').replace('-7.81', '2.00'),
+                     overnight_line(regular='Dec 05 04:02PM EST')]:
+            self.assertFalse(normalize_quote_line('gb_nvda', line, captured_at('2026-12-07T10:15:00'))['dateReliable'])
+
     def test_sunday_overnight_keeps_friday_close_and_monday_trade_date(self):
         record = normalize_quote_line("gb_nvda", overnight_line(), captured_at("2026-12-07T10:15:00"))
         self.assertEqual((record["price"], record["time"], record["session"], record["tradeDate"]),

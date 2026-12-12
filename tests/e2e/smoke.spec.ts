@@ -56,6 +56,8 @@ test('company fundamentals are bundled offline and open a focused trend', async 
     await mobileCompanySelect.selectOption('apple');
   } else {
     await page.getByRole('button', { name: /美国/ }).click();
+    const expand = page.getByRole('button', { name: /展开全部/ });
+    if (await expand.isVisible()) await expand.click();
     await page.getByRole('group', { name: '美国公司' }).getByRole('button', { name: /苹果/ }).click();
   }
   await expect(page.getByRole('heading', { name: '苹果' })).toBeVisible();
@@ -215,8 +217,9 @@ test('market metadata has balanced spacing without a global loading banner', asy
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     }, selector);
-    expect(geometry.top, `${path} top spacing`).toBe(20);
-    expect(geometry.bottom, `${path} bottom spacing`).toBe(20);
+    const metaGap = page.viewportSize()!.width <= 640 ? 14 : 20;
+    expect(geometry.top, `${path} top spacing`).toBe(metaGap);
+    expect(geometry.bottom, `${path} bottom spacing`).toBe(metaGap);
     await expect(page.locator('[class*="_statusMessage_"]')).toHaveCount(0);
     expect(geometry.overflow, `${path} overflow`).toBeLessThanOrEqual(1);
   }
@@ -276,7 +279,7 @@ test('mobile navigation keeps the active style after client-side navigation', as
   expect(backgroundAfterReload).toBe(backgroundAfterClick);
 });
 
-for (const returnVia of ['navigation', 'brand'] as const) {
+for (const returnVia of ['navigation', 'brand', 'footer'] as const) {
   test(`returning to overview via ${returnVia} keeps cached market cards visible`, async ({ page }) => {
     let holdRefresh = false;
     let refreshRequested = false;
@@ -307,6 +310,10 @@ for (const returnVia of ['navigation', 'brand'] as const) {
     holdRefresh = true;
     if (returnVia === 'navigation') {
       await navigation.getByRole('link', { name: '概览', exact: true }).click();
+    } else if (returnVia === 'footer') {
+      const home = page.getByRole('link', { name: 'Fund Valuation', exact: true });
+      await expect(home).toHaveAttribute('href', '/');
+      await home.click();
     } else {
       await page.getByRole('link', { name: '全球资产看板', exact: true }).click();
     }

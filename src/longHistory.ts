@@ -55,7 +55,7 @@ export interface LongHistoryAsset {
   sources: string[];
   note: string;
   refreshFailed: boolean;
-  annual: AnnualReturn[];
+  annual?: AnnualReturn[];
   performance?: Record<LongHistoryRange, PeriodPerformance>;
 }
 
@@ -104,8 +104,32 @@ export function monthlyDrawdownTitle(row?: MonthlyDrawdown | null) {
   return row?.monthlyDrawdownReason || (monthlyDrawdownValue(row) == null ? '暂无完整月末回撤数据' : MONTHLY_DRAWDOWN_NOTE);
 }
 
-export function longHistoryChart(points: LongHistoryPoint[], width: number, logarithmic: boolean) {
-  const axis = valueAxis(points.map(point => point.close), logarithmic);
+// Keep exact common month ends, leaving a visible gap rather than inventing prices.
+export function normalizedHistory(series: LongHistorySeries[], range: LongHistoryRange) {
+  if (series.length < 2) return null;
+  const maps = series.map(item => new Map(item.points
+    .filter(p => p.close > 0 && Number.isFinite(p.close)).map(p => [p.period, p])));
+  const months = [...maps[0].keys()].filter(key => maps.every(map => map.has(key))).sort();
+  if (months.length < 2) return null;
+  const end = months[months.length - 1];
+  const start = range === 'all' ? months[0] : `${Number(end.slice(0, 4)) - Number(range)}${end.slice(4)}`;
+  const index = months.indexOf(start);
+  if (index === -1) return null;
+  const periods = months.slice(index);
+  const lines = maps.map(map => {
+    const base = map.get(start)!.close;
+    return periods.map(period => {
+      const point = map.get(period)!;
+      return { ...point, close: point.close / base * 100 };
+    });
+  });
+  const elapsed = (Number(end.slice(0, 4)) - Number(start.slice(0, 4))) * 12
+    + Number(end.slice(5)) - Number(start.slice(5));
+  return { periods, lines, start, end, gaps: elapsed + 1 - periods.length };
+}
+
+export function longHistoryChart(points: LongHistoryPoint[], width: number, logarithmic: boolean, domain?: number[]) {
+  const axis = valueAxis(domain ?? points.map(point => point.close), logarithmic);
   const left = axisLabelWidth(axis.ticks.map(value => formatHistoryNumber(value, true)));
   const right = Math.max(left + 1, width - 18);
   const top = 18;

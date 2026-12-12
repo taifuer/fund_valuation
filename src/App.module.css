@@ -369,9 +369,26 @@
 }
 
 @media (max-width: 640px) {
-  .fundToolbar {
-    align-items: stretch;
+  .app { --menu-height: 48px; --menu-offset: 0px; }
+  .app:has(> header[data-menu-revealed]) { --menu-offset: var(--menu-height); }
+
+  .fundToolbar { display: contents; }
+  .fundSortLabel { padding: 7px 0 4px; }
+
+  .fundControls {
+    position: sticky;
+    top: calc(var(--menu-offset) - var(--control-height) - 8px);
+    transition: top 140ms ease-out;
+    z-index: 20;
+    padding-block: 5px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-muted);
   }
+  .fundControlsOfficial,
+  .fundControls:has(> .sortToggle :focus-visible, > .managerTrigger:focus-visible) {
+    top: var(--menu-offset);
+  }
+  .fundSortGroup, .managerLock { font-size: var(--font-small); }
 
   .sortControls {
     flex-wrap: wrap;

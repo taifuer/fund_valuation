@@ -295,7 +295,16 @@
 }
 
 @media (max-width: 720px) {
+  .toolbar { gap: 8px; margin-bottom: 8px; }
   .rangeControl .desktopRanges { display: none; }
+  .table thead {
+    position: relative;
+    z-index: 4;
+    transform: translateY(max(0px, calc(var(--table-offset, 0px) + var(--menu-offset, 0px))));
+    box-shadow: 0 1px var(--line);
+  }
+  .table thead th { background: var(--surface-muted); }
+  .table tbody button { scroll-margin-top: calc(50px + var(--menu-offset, 0px)); }
   .mobileRange { display: block; }
   .controlBlock {
     flex-basis: auto;
@@ -318,6 +327,10 @@
     width: 100%;
   }
 
+  .toolbar:not(:has(.subControl)) .categoryControl { flex: 1 1 198px; }
+  .toolbar:not(:has(.subControl)) .categoryControl .segmentButton { padding-inline: 3px; }
+  .toolbar:not(:has(.subControl)) .rangeSelect { width: 88px; }
+
   .subControl .segmented {
     max-width: 100%;
     width: auto;
@@ -335,7 +348,7 @@
 
   .table {
     /* The first four columns fill the scroller, not the full table. */
-    --mobile-name-width: clamp(64px, calc(100cqw - 224px), 140px);
+    --mobile-name-width: clamp(76px, calc(100cqw - 224px), 140px);
     --mobile-return-width: calc(100cqw - 138px - var(--mobile-name-width));
     width: calc(100cqw + 288px);
     min-width: calc(100cqw + 288px);
@@ -403,6 +416,7 @@
     left: 44px;
   }
 
+  .table :is(th,td):nth-child(2) { padding-inline: 4px; }
   .table .rankCol { width: 44px; }
   .table .nameCol { width: var(--mobile-name-width); }
   .table .returnCol { width: var(--mobile-return-width); }

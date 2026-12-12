@@ -72,9 +72,13 @@ def normalize_quote_line(symbol: str, line: str, captured_at: int) -> dict[str, 
             # [3] is the package update, [24] the extended print, [25] the regular print.
             package = beijing_stamp(quote_time)
             anchor = package or datetime.fromtimestamp(captured_at / 1000, BEIJING)
-            regular = regular_print(fields[25], package, anchor)
+            regular = regular_print(fields[25], package, anchor, price=price,
+                                    previous=previous_close, change=change_percent)
             regular_time = quote_time = regular.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S") if regular else ""
             if regular:
+                reported = source_time(fields[25], anchor)
+                if reported and reported != regular:
+                    equity_fields['regularReportedTime'] = reported.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
                 day = regular.astimezone(NY).date().isoformat()
                 equity_fields.update(regularTradeDate=day, tradeDate=day, regularPreviousClose=previous_close)
             extended = source_time(fields[24], anchor)

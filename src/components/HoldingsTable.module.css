@@ -1,5 +1,10 @@
 .container {
   border-top: 1px solid #f1f5f9;
+}
+
+.scroll {
+  composes: scrollEdge from './AnalysisBase.module.css';
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -8,6 +13,7 @@
   border-collapse: collapse;
   table-layout: fixed;
   min-width: 790px;
+  color: #334155;
 }
 
 .colStock { width: 172px; }
@@ -37,7 +43,6 @@
 }
 
 .table td {
-  color: #334155;
   border-bottom: 1px solid #f8fafc;
   text-align: left;
 }
@@ -133,6 +138,28 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.footerLabel, .footerStrong { white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .table { width: calc(100cqw + 394px); min-width: 0; }
+  .table th, .table td { padding: 6px 4px; font-size: 12px; }
+  .colStock { width: calc(100cqw - 196px); }
+  .colWeight { width: 54px; }
+  .colChange, .colContrib { width: 71px; }
+  .colDate { width: 100px; }
+  .colPrice { width: 92px; }
+  .colFx { width: 74px; }
+  .colCurrency { width: 54px; }
+  .colState { width: 74px; }
+  .stockContent { flex-direction: column; gap: 1px; }
+  .stockName, .stateTag { font-size: 11px; }
+  .container .notes, .footer { font-size: var(--font-small); }
+  .stockName, .symbol { max-width: 100%; text-overflow: ellipsis; overflow: hidden; }
+  .table :is(th,td):first-child { position: sticky; left: 0; background: white; z-index: 1; padding-left: 8px; }
+  .footer { flex-wrap: wrap; padding: 8px; }
+  .footer span:last-child { flex-basis: 100%; }
 }
 
 .footerStrong {

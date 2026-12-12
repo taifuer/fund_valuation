@@ -128,8 +128,9 @@
   flex: 0 0 160px;
 }
 
-.industrySelect {
-  composes: select from './AnalysisBase.module.css';
+.industrySelect { composes: select from './AnalysisBase.module.css'; }
+
+.industryPicker .industrySelect {
   width: 100%;
 }
 
@@ -726,10 +727,20 @@
 }
 
 @media (max-width: 640px) {
-  .pickerToolbar {
-    grid-template-columns: minmax(0, 1fr);
-    padding-inline: 0;
-  }
+  .trendLayout { margin-top: 8px; }
+  .pickerToolbar { padding: 0 0 6px; }
+  .companyOptions { border-top: 0; }
+  .companyOptions:has([aria-expanded=false]) > button:nth-child(n+4)[aria-pressed=false] { display: none; }
+  .companyIdentity { column-gap: 8px; }
+  .companyMeta { flex: 1 1 auto; }
+  .companyMeta, .sourceLink, .latestReportLink { font-size: var(--font-small); }
+  .companyMeta { text-wrap: balance; white-space: normal; overflow-wrap: anywhere; }
+  .companyIdentity h3 { font-size: 17px; line-height: 22px; }
+  .sourceLink, .latestReportLink { min-height: 24px; line-height: 24px; }
+  .detailMetric > strong, .methodology strong, .methodology span,
+  .companyNote, .detailTableToggle { font-size: var(--font-small); }
+  .detailMetric > small { font-size: 11px; line-height: 14px; }
+  .detailTableToggle { min-height: 38px; }
 
   .companySearch {
     width: 100%;
@@ -748,17 +759,17 @@
   }
 
   .companyOptions {
-    gap: 5px;
-    padding: 8px 0 9px;
+    gap: 2px 4px;
+    padding: 0 0 6px;
   }
 
-  .companyOptions button {
-    padding-inline: 8px;
-  }
+  .companyOptions button { min-height: 34px; padding-inline: 6px; }
 
   .trendToolbar {
     align-items: flex-start;
     flex-direction: column;
+    margin-top: 6px;
+    gap: 6px;
   }
 
   .metricTabs,
@@ -774,7 +785,8 @@
   .viewControls .segmentButton { min-width: 40px; padding-inline: 6px; }
 
   .trendContent {
-    padding: 13px 11px;
+    padding: 9px 10px;
+    margin-top: 8px;
   }
 
   .detailTable {
@@ -827,37 +839,42 @@
 
   .kpiStrip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 6px;
     padding: 0;
   }
 
   .kpiStrip > div {
-    border-bottom: 1px solid #e8ecf1;
-    padding: 10px 9px;
+    align-content: center;
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    padding: 6px 8px;
   }
 
-  .kpiStrip > div:first-child,
-  .kpiStrip > div:last-child {
-    padding: 10px 9px;
+  .kpiStrip > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .kpiStrip > div:nth-child(even) { padding-right: 0; }
+  .kpiStrip > div:nth-child(n+3) { border-top: 1px solid var(--surface-sunken); }
+  .kpiStrip span {
+    flex-basis: 100%;
+    font-size: var(--font-small);
+    line-height: 17px;
+    white-space: normal;
   }
-
-  .kpiStrip > div:nth-child(odd) {
-    border-left: 0;
-    padding-left: 0;
-  }
-
-  .kpiStrip > div:nth-child(even) {
-    padding-right: 0;
-  }
-
-  .kpiStrip > div:nth-child(n + 3) {
-    border-bottom: 0;
-  }
+  .kpiStrip em { font-size: 11px; line-height: 16px; }
+  .kpiStrip strong { line-height: 22px; }
 
   .metricTabs {
-    gap: 4px 15px;
-    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 6px;
   }
-
+  .metricButton {
+    line-height: 17px;
+    min-height: 34px;
+    padding: 3px 0;
+  }
+  .chartBlock { margin-top: 6px; }
   .chartReading {
     flex-wrap: wrap;
     row-gap: 1px;

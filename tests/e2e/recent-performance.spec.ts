@@ -76,6 +76,31 @@ test('SOX latest requests and displays spot quotes while historical ranges keep 
   await expect(row).toContainText('2026-09-18');
 });
 
+test('mobile recent header stays aligned while panning and sorting below the returning menu', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Mobile sticky header');
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto('/returns?category=etf&range=1m');
+  const table = page.getByRole('table', { name: '近期表现' });
+  const region = page.getByRole('region', { name: '近期表现表格' });
+  const header = table.locator('thead');
+  await expect(table.locator('tbody')).toHaveAttribute('aria-busy', 'false');
+  const top = () => header.evaluate(e => Math.round(e.getBoundingClientRect().top));
+  await page.evaluate(() => scrollTo(0, 580));
+  await expect.poll(top).toBe(0);
+  await region.evaluate(el => { el.scrollLeft = 150; });
+  await page.evaluate(() => scrollTo(0, 490));
+  await expect.poll(top).toBe(48);
+  for (const index of [1, 2, 5]) {
+    const left = await header.locator('th').nth(index - 1).evaluate(e => e.getBoundingClientRect().x);
+    expect(await table.locator('tbody tr').first().locator('td').nth(index - 1)
+      .evaluate(e => e.getBoundingClientRect().x)).toBeCloseTo(left, 0);
+  }
+  const risk = table.getByRole('columnheader', { name: /回撤/ }).first();
+  await risk.getByRole('button').click();
+  await expect(risk).toHaveAttribute('aria-sort', 'descending');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('live badges fit names and codes without widening recent table columns', async ({ page, isMobile }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -321,7 +346,7 @@ test('recent subcategories share a row with the right-aligned mobile range', asy
   await page.goto('/returns?range=5y&category=etf');
   for (const width of isMobile ? [320, 390, 720] : [1280]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const [label, subLabel] of [['ETF', 'ETF类型筛选'], ['基金', '基金类型筛选'], ['指数', ''], ['资产', ''], ['全部', '']]) {
+    for (const [label, subLabel] of [['ETF', 'ETF类型筛选'], ['基金', '基金类型筛选'], ['指数', ''], ['资产', ''], ['市场', '']]) {
       await page.getByLabel('分类筛选', { exact: true }).getByRole('button', { name: label, exact: true }).click();
       await expectRecentRange(page, '5y', '近5年');
       const geometry = await page.evaluate(subLabel => {
@@ -345,7 +370,11 @@ test('recent subcategories share a row with the right-aligned mobile range', asy
       }, subLabel);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
       if (isMobile) {
-        expect(geometry.select.top).toBeGreaterThanOrEqual(geometry.primary.bottom + 8);
+        if (geometry.sub) expect(geometry.select.top).toBeGreaterThanOrEqual(geometry.primary.bottom + 8);
+        else {
+          expect(geometry.select.top).toBeCloseTo(geometry.primary.top, 0);
+          expect(geometry.select.left - geometry.primary.right).toBeGreaterThanOrEqual(8);
+        }
         expect(geometry.select.right).toBeCloseTo(geometry.toolbarRight, 0);
         if (geometry.sub) {
           expect(geometry.sub.top).toBeGreaterThanOrEqual(geometry.primary.bottom + 8);

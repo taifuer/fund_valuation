@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { formatHistoryNumber, formatMonthlyDrawdown, monthlyDrawdownValue, monthlyDrawdownTitle, longHistoryChart, nearestHistoryPoint, type LongHistoryPoint } from './longHistory';
+import { normalizedHistory, type LongHistorySeries, formatHistoryNumber, formatMonthlyDrawdown, monthlyDrawdownValue, monthlyDrawdownTitle, longHistoryChart, nearestHistoryPoint, type LongHistoryPoint } from './longHistory';
 
 const point = (period: string, close: number): LongHistoryPoint => ({ period, date: period, close, source: 'test', sourceUrl: '' });
 
 describe('long-term history chart', () => {
+  it('uses exact common endpoints and does not interpolate or shift a missing fixed baseline', () => {
+    const series = [
+      { points: [point('2020-01', 80), point('2021-01', 100), point('2021-02', 110), point('2026-01', 125)] },
+      { points: [point('2021-01', 40), point('2021-02', 0), point('2026-01', 30), point('2026-02', 25)] },
+    ] as LongHistorySeries[];
+    const data = normalizedHistory(series, '5')!;
+    expect(data.periods).toEqual(['2021-01', '2026-01']);
+    expect(data.gaps).toBe(59);
+    expect(data.lines.map(line => line.map(p => p.close))).toEqual([[100, 125], [100, 75]]);
+    expect(normalizedHistory(series, '10')).toBeNull();
+    expect(normalizedHistory(series, 'all')).toEqual(data);
+  });
   it('formats monthly risk neutrally without invented zero or signed rounded zero', () => {
     expect(formatMonthlyDrawdown({ monthlyDrawdown: -25 })).toBe('-25.00%');
     expect(formatMonthlyDrawdown({ monthlyDrawdown: 0 })).toBe('0.00%');

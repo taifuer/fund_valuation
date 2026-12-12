@@ -1,6 +1,5 @@
 import type { Fund } from '../types';
 import { lazy, Suspense } from 'react';
-import type { MarketStateData, QuoteData } from '../types';
 import RankingPage from './RankingPage';
 import PageHeading from './PageHeading';
 import DataNotice from './DataNotice';
@@ -11,22 +10,14 @@ const LongHistoryPage = lazy(() => import('./LongHistoryPage'));
 
 interface Props {
   mode: PerformanceMode;
-  quotes: Map<string, QuoteData>;
   funds: Fund[];
-  marketStates: Map<string, MarketStateData>;
-  marketLoading: boolean;
   onModeChange: (mode: PerformanceMode) => void;
-  error?: string | null;
 }
 
 export default function PerformancePage({
   mode,
-  quotes,
   funds,
-  marketStates,
-  marketLoading,
   onModeChange,
-  error,
 }: Props) {
   return (
     <>
@@ -55,13 +46,7 @@ export default function PerformancePage({
           <LongHistoryPage />
         </Suspense>
       ) : (
-        <RankingPage
-          quotes={quotes}
-          funds={funds}
-          marketStates={marketStates}
-          marketLoading={marketLoading}
-          error={error}
-        />
+        <RankingPage funds={funds} />
       )}
     </>
   );

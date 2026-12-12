@@ -84,8 +84,9 @@ test('fund links retain estimate mode, ordering and detail tab with keyboard rea
   await expect(card.getByRole('button', { name: '持仓', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => {
     const cardBox = await card.boundingBox();
-    const toolbar = await page.locator('[class*="_fundToolbar_"]').boundingBox();
-    return cardBox!.y - toolbar!.y - toolbar!.height;
+    const toolbar = await page.locator('[class*="_fundToolbar_"], [class*="_fundControls_"]')
+      .evaluateAll(nodes => Math.max(...nodes.map(node => node.getBoundingClientRect().bottom)));
+    return cardBox!.y - toolbar;
   }).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

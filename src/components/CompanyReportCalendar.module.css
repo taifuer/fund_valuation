@@ -132,6 +132,8 @@
   font-weight: 800;
 }
 
+.ticker { display: none; }
+
 .dayEvents {
   display: grid;
   gap: 4px;
@@ -293,14 +295,23 @@
 
   .dayEvents a {
     border-left-width: 0;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 16px;
-    padding: 0 3px;
+    padding: 2px 1px;
+    white-space: normal;
+    overflow-wrap: anywhere;
     text-align: center;
   }
 
+  .calendarNote, .agendaItem strong { font-size: 12px; }
+  .calendarToolbar span { font-size: 11px; }
+  .fullName { display: none; }
+  .dayEvents .ticker { display: inline; }
+  .agendaItem time, .agendaItem small, .agendaItem span, .agendaItem em { font-size: 11px; }
+  .agendaItem strong { overflow-wrap: anywhere; }
+
   .agendaItem {
-    gap: 4px 8px;
+    gap: 4px 6px;
     grid-template-columns: 62px minmax(70px, 1fr) 64px 50px;
     padding: 8px 10px;
   }

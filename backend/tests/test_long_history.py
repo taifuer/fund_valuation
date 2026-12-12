@@ -536,10 +536,11 @@ class LongHistoryStorageTests(unittest.TestCase):
         item = next(asset for asset in payload['assets'] if asset['id'] == 'INX')
         self.assertEqual(item['lastDate'], '2026-08-31')
         self.assertEqual(item['completedThrough'], '2026-08')
-        self.assertAlmostEqual(item['annual'][0]['return'], 10)
+        self.assertNotIn('annual', item)
         with storage.get_conn() as conn:
             detail = json.loads(conn.execute("SELECT payload FROM dashboard_snapshots WHERE name='long-history:INX'").fetchone()[0])
         self.assertEqual(detail['points'][-1]['period'], '2026-08')
+        self.assertAlmostEqual(detail['asset']['annual'][0]['return'], 10)
         self.assertEqual(len(read_points('INX')), 3)
 
     def test_snapshot_keeps_rolling_chart_and_calendar_comparison_on_distinct_baselines(self):
@@ -565,8 +566,9 @@ class LongHistoryStorageTests(unittest.TestCase):
     def test_beijing_new_year_does_not_finalize_an_unfinished_us_year(self):
         save_points('INX', [point('2024-12-31'), point('2025-12-30', 120)], 1)
         payload = publish(datetime.fromisoformat('2026-01-01T02:00:00+08:00'))
-        item = next(asset for asset in payload['assets'] if asset['id'] == 'INX')
-        row = next(row for row in item['annual'] if row['year'] == 2025)
+        with storage.get_conn() as conn:
+            detail = json.loads(conn.execute("SELECT payload FROM dashboard_snapshots WHERE name='long-history:INX'").fetchone()[0])
+        row = next(row for row in detail['asset']['annual'] if row['year'] == 2025)
         self.assertIsNone(row['return'])
         self.assertEqual(row['reason'], '该市场年度尚未结束')
         self.assertEqual(payload['comparisons']['all']['5']['endPeriod'], '2024-12')

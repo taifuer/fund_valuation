@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { formatReturn } from '../historyMetrics';
+import { formatReturn, returnTone } from '../historyMetrics';
 import type { HistoryComparison, LongHistoryAsset, PeriodPerformance } from '../longHistory';
 import { formatHistoryNumber, formatMonthlyDrawdown, monthlyDrawdownValue, monthlyDrawdownTitle, MONTHLY_DRAWDOWN_NOTE } from '../longHistory';
 import styles from './LongHistoryPage.module.css';
@@ -36,7 +36,7 @@ export default function HistoryComparisonTable({ comparison, assets, onSelect }:
   const byId = new Map(assets.map(asset => [asset.id, asset]));
   const sources = [...new Set(assets.flatMap(asset => asset.sources))];
   const independent = comparison?.independentPeriods;
-  const tone = (value: number | null) => value == null ? styles.missing : value >= 0 ? styles.up : styles.down;
+  const tone = (value: number | null) => returnTone(value, styles.up, styles.down, styles.missing);
   const valuesWidth = Math.max(160, ...rows.map(row => {
     const length = closingValue(row.startClose).length + closingValue(row.endClose).length;
     const unit = byId.get(row.id)?.unit;
@@ -64,8 +64,10 @@ export default function HistoryComparisonTable({ comparison, assets, onSelect }:
           const unit = asset?.unit;
           return <tr key={row.id}>
           <td>{sortValue(row, sort.key) == null ? <span className={styles.missing}>--</span>
-            : <span className={`${rankingStyles.rank} ${[rankingStyles.gold, rankingStyles.silver, rankingStyles.bronze][index] ?? ''}`}>#{index + 1}</span>}</td>
-          <th scope="row"><button type="button" className={styles.assetLink} onClick={() => onSelect(row.id)}>{asset?.name ?? row.id}</button></th>
+            : <span className={`${rankingStyles.rank} ${independent ? '' : [rankingStyles.gold, rankingStyles.silver, rankingStyles.bronze][index] ?? ''}`}>#{index + 1}</span>}</td>
+          <th scope="row"><button type="button" className={styles.assetLink} onClick={() => onSelect(row.id)}>{asset?.name ?? row.id}</button>
+            {independent && row.startPeriod && <small className={styles.periodStart}>{row.startPeriod} 起</small>}
+          </th>
           <td className={tone(row.change)}>{formatReturn(row.change)}{row.reason && <small>{row.reason}</small>}</td>
           <td className={tone(row.cagr)} title={row.reason || row.cagrReason}>{formatReturn(row.cagr)}{!row.reason && row.cagrReason && <small>{row.cagrReason}</small>}</td>
           <td className={styles.drawdown} title={monthlyDrawdownTitle(row)}>{formatMonthlyDrawdown(row)}{row.monthlyDrawdownReason && !row.reason && <small>{row.monthlyDrawdownReason}</small>}</td>

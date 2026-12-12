@@ -4,9 +4,11 @@ import { choiceFromSearch, replaceSearchParams } from '../routing';
 import { chartPointerX, fitAxisTicks } from '../chartLayout';
 import { nextChartIndex } from '../chartKeyboard';
 import { useChartWidth } from '../hooks/useChartWidth';
-import { formatReturn } from '../historyMetrics';
+import { formatReturn, returnTone } from '../historyMetrics';
 import { formatHistoryNumber as number, formatMonthlyDrawdown, monthlyDrawdownTitle, MONTHLY_DRAWDOWN_NOTE, longHistoryChart, nearestHistoryPoint } from '../longHistory';
 import type { LongHistoryCatalog, LongHistorySeries } from '../longHistory';
+import CompactChoices from './CompactChoices';
+import HistoryOverlay from './HistoryOverlay';
 import HistoryComparisonTable from './HistoryComparisonTable';
 import DataNotice from './DataNotice';
 import styles from './LongHistoryPage.module.css';
@@ -14,20 +16,25 @@ import styles from './LongHistoryPage.module.css';
 const GROUPS = [['all', '全部'], ['china', 'A股'], ['usa', '美股'], ['asia', '亚太'], ['assets', '资产']] as const;
 const RANGES = [['5', '近5年'], ['10', '近10年'], ['20', '近20年'], ['30', '近30年'], ['all', '全部']] as const;
 
+const VIEWS = [['price', '走势'], ['change', '涨幅'], ['compare', '对比']] as const;
+
 function readChoices() {
   const search = window.location.search;
+  const view = choiceFromSearch(search, 'view', VIEWS.map(item => item[0]), 'price');
   return {
     asset: new URLSearchParams(search).get('asset') ?? 'INX',
     group: choiceFromSearch(search, 'group', GROUPS.map(item => item[0]), 'all'),
-    range: choiceFromSearch(search, 'range', RANGES.map(item => item[0]), 'all'),
+    range: choiceFromSearch(search, 'range', RANGES.map(item => item[0]), view === 'price' ? 'all' : '5'),
     scale: choiceFromSearch(search, 'scale', ['log', 'linear'] as const, 'log'),
-    view: choiceFromSearch(search, 'view', ['price', 'change'] as const, 'price'),
+    view,
+    compare: new URLSearchParams(search).get('compare') ?? '',
   };
 }
 
 export default function LongHistoryPage() {
   const noteId = useId();
   const [choices, setChoices] = useState(readChoices);
+  const explicitRange = useRef(new URLSearchParams(window.location.search).has('range'));
   const [catalog, setCatalog] = useState<LongHistoryCatalog | null>(null);
   const [series, setSeries] = useState<LongHistorySeries | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +46,10 @@ export default function LongHistoryPage() {
   const { width, ref } = useChartWidth();
 
   useEffect(() => {
-    const pop = () => setChoices(readChoices());
+    const pop = () => {
+      explicitRange.current = new URLSearchParams(window.location.search).has('range');
+      setChoices(readChoices());
+    };
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);
@@ -114,10 +124,13 @@ export default function LongHistoryPage() {
 
   function choose(updates: Partial<typeof choices>) {
     const next = { ...choices, ...updates };
+    if (updates.range) explicitRange.current = true;
+    if (updates.view && !explicitRange.current) next.range = updates.view === 'price' ? 'all' : '5';
+    if (updates.group && updates.group !== choices.group) next.compare = '';
     setChoices(next);
     setSelectedIndex(null);
     setError('');
-    replaceSearchParams({ ...next, year: null });
+    replaceSearchParams({ ...next, compare: next.compare || null, year: null });
   }
 
   const currentSeries = series?.asset.id === selected?.id ? series : null;
@@ -151,10 +164,10 @@ export default function LongHistoryPage() {
   const performance = asset?.performance?.[choices.range];
   const candidate = catalog?.comparisons?.[choices.group]?.[choices.range];
   const comparison = choices.range === 'all' && !candidate?.independentPeriods ? undefined : candidate;
-  const busy = choices.view === 'change' ? !catalog && loading : loading;
+  const busy = choices.view !== 'price' ? !catalog && loading : loading;
   const startPeriod = points[0]?.period ?? performance?.startPeriod;
   const endPeriod = points[points.length - 1]?.period ?? performance?.endPeriod;
-  const returnClass = (value: number | null | undefined) => value == null ? styles.missing : value >= 0 ? styles.up : styles.down;
+  const returnClass = (value: number | null | undefined) => returnTone(value, styles.up, styles.down, styles.missing);
 
   function pointer(event: React.PointerEvent<SVGSVGElement>) {
     const x = chartPointerX(event.currentTarget, event.clientX, event.clientY, width);
@@ -173,14 +186,16 @@ export default function LongHistoryPage() {
           }}>{label}</button>)}
       </div>
       <div className={`${styles.segmented} ${styles.modes}`} role="tablist" aria-label="历史视图">
-        {([['price', '走势'], ['change', '涨幅']] as const).map(([value, label]) => <button key={value} type="button"
+        {VIEWS.map(([value, label]) => <button key={value} type="button"
           role="tab" aria-selected={choices.view === value} id={`history-view-${value}`} aria-controls="history-panel"
           tabIndex={choices.view === value ? 0 : -1}
           className={`${styles.segmentButton} ${choices.view === value ? styles.segmentButtonActive : ''}`}
           onKeyDown={event => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
-            const view = event.key === 'Home' ? 'price' : event.key === 'End' ? 'change' : value === 'price' ? 'change' : 'price';
+            const step = event.key === 'ArrowRight' ? 1 : -1;
+            const next = (VIEWS.findIndex(([key]) => key === value) + step + VIEWS.length) % VIEWS.length;
+            const view = event.key === 'Home' ? 'price' : event.key === 'End' ? 'compare' : VIEWS[next][0];
             choose({ view });
             document.getElementById(`history-view-${view}`)?.focus();
           }}
@@ -206,10 +221,12 @@ export default function LongHistoryPage() {
       </div>
       </div>
       <div id="history-panel" role="tabpanel" aria-labelledby={`history-view-${choices.view}`}>
-      {choices.view === 'price' && <div className={styles.assets} role="group" aria-label="历史标的">
+      {choices.view === 'price' && <CompactChoices key={choices.group} className={styles.assets} label="历史标的" count={filtered.length}>
         {filtered.map(item => <button type="button" className={styles.assetChoice} key={item.id} aria-pressed={selected?.id === item.id}
           onClick={() => choose({ asset: item.id })}>{item.name}</button>)}
-      </div>}
+      </CompactChoices>}
+      {choices.view === 'compare' && catalog && <HistoryOverlay assets={filtered} current={selected?.id}
+        requested={choices.compare} range={choices.range} onChange={compare => choose({compare})} />}
       {error && <div role="status" className={styles.message}>{error}<button type="button" onClick={retryHistory}>重试</button></div>}
       {busy && !error && !currentSeries && <div className={styles.placeholder} aria-busy="true">
         <DataNotice loading message="历史数据加载中..." />
@@ -269,7 +286,7 @@ export default function LongHistoryPage() {
             <thead><tr><th scope="col">年度</th><th scope="col" aria-describedby={`${noteId}-change`}>涨幅<sup className={styles.noteMark} aria-hidden="true">*</sup></th><th scope="col" title={MONTHLY_DRAWDOWN_NOTE} aria-describedby={`${noteId}-monthlyDrawdown`}>回撤<sup className={styles.noteMark} aria-hidden="true">*</sup></th><th scope="col">期末收盘</th><th scope="col">基准收盘</th><th scope="col">截至</th></tr></thead>
             <tbody>{(allYears ? annual : annual.slice(0, 10)).map(row => <tr key={row.year}>
               <th scope="row">{row.year}{row.partialYear && <small>首段</small>}</th>
-              <td className={row.return == null ? styles.missing : row.return >= 0 ? styles.up : styles.down}>
+              <td className={returnClass(row.return)}>
                 {row.return == null ? '--' : formatReturn(row.return)}
                 {row.reason && <small>{row.reason}</small>}
                 {row.partialYear && <small>{row.startDate?.slice(0, 7)} 起</small>}

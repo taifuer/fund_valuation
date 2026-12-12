@@ -26,9 +26,9 @@ export const PARTIAL_OPERATING_PROFIT_DISCLOSURE_PERIODS: Readonly<Record<string
 };
 
 export const companyFundamentalsDataset: CompanyFundamentalsDataset = {
-  version: 24,
-  updatedAt: '2026-12-02',
-  coverage: '53 家公司 · 年度最长 28 年 · 季度最长 38 期',
+  version: 25,
+  updatedAt: '2026-12-09',
+  coverage: '53 家公司 · 年度最长 28 年 · 季度最长 39 期',
   methodology: [
     '营业收入与利润指标保留公司原始披露币种及报表口径，具体利润口径以页面标签为准。',
     '研发指标仅展示公司明确单列披露的费用、投入或技术开发口径；未单列披露的期间不推算、不补齐。',

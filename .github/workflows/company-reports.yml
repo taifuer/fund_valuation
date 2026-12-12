@@ -26,7 +26,6 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Collect review candidates serially
-        continue-on-error: true
         run: npm run data:companies:check -- --all --output=data/company-review.json
       - uses: actions/upload-artifact@v6
         if: always()
@@ -34,4 +33,4 @@ jobs:
           name: company-report-review
           path: data/company-review.json
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error

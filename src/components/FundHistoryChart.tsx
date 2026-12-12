@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { intervalMetrics, formatReturn, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
+import { selectYearToDate, intervalMetrics, formatReturn, returnTone, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
 import { nextChartIndex } from '../chartKeyboard';
 import type { FundHistoryPoint, HistoryRangeKey } from '../types';
 import { useFundHistory } from '../hooks/useFundHistory';
@@ -66,16 +66,6 @@ function selectRange(points: FundHistoryPoint[], days: number | null): FundHisto
   const startIndex = points[firstAfterCutoff].date === cutoff ? firstAfterCutoff : firstAfterCutoff - 1;
   const sliced = points.slice(startIndex);
   return sliced.length >= 2 ? sliced : points.slice(-2);
-}
-
-function selectYearToDate(points: FundHistoryPoint[]): FundHistoryPoint[] {
-  if (points.length === 0) return points;
-  const latest = points[points.length - 1];
-  const yearStart = `${latest.date.slice(0, 4)}-01-01`;
-  const firstThisYear = points.findIndex((point) => point.date >= yearStart);
-  if (firstThisYear < 0) return points;
-  const startIndex = points[firstThisYear].date === yearStart ? firstThisYear : Math.max(0, firstThisYear - 1);
-  return points.slice(startIndex);
 }
 
 function makeChart(points: FundHistoryPoint[], width: number) {
@@ -211,7 +201,6 @@ export default function FundHistoryChart({ fundCode, initialRange = '3m', asOf }
   const activeReturn = activePoint ? intervalMetrics([visible[0], activePoint], point => point.returnValue ?? point.nav).returnPct : null;
   const tooltipX = activePosition ? Math.max(4, Math.min(activePosition.x + 10, chartWidth - 140)) : 0;
   const tooltipY = activePosition ? Math.min(Math.max(activePosition.y - 58, 8), 132) : 0;
-  const up = (metrics?.returnPct ?? 0) >= 0;
 
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     if (visible.length === 0) return;
@@ -254,7 +243,7 @@ export default function FundHistoryChart({ fundCode, initialRange = '3m', asOf }
           <div className={styles.metrics}>
             <div>
               <span>区间涨跌</span>
-              <strong className={up ? styles.up : styles.down}>
+              <strong className={returnTone(metrics.returnPct, styles.up, styles.down)}>
                 {formatReturn(metrics.returnPct)}
               </strong>
             </div>
@@ -305,7 +294,7 @@ export default function FundHistoryChart({ fundCode, initialRange = '3m', asOf }
                     <rect className={styles.tooltipBox} width="136" height="50" rx="6" />
                     <text className={styles.tooltipText} x="8" y="16">{activePoint.date}</text>
                     <text className={styles.tooltipText} x="8" y="31">净值 {activePoint.nav.toFixed(4)}</text>
-                    <text className={(activeReturn ?? 0) >= 0 ? styles.tooltipUp : styles.tooltipDown} x="8" y="46">
+                    <text className={returnTone(activeReturn, styles.tooltipUp, styles.tooltipDown, styles.tooltipText)} x="8" y="46">
                       区间 {formatReturn(activeReturn)}
                     </text>
                   </g>

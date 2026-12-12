@@ -71,6 +71,23 @@
   color: var(--ink);
 }
 
+.disclosure { display: none; }
+@media (max-width: 720px) {
+  .compactChoices > button:nth-child(n+7)[aria-pressed=false] { display: none; }
+  .disclosure {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height);
+    padding: 0 8px;
+    background: none;
+    border: 0;
+    font-size: var(--font-small);
+    color: #097180;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
 .choiceButton:focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: 2px;
@@ -111,6 +128,18 @@
   padding: 0 10px;
 }
 .input:focus { border-color: var(--focus-color); box-shadow: var(--focus-shadow); }
+
+@keyframes revealEdge {
+  0%, 97% { mask-image: linear-gradient(to left, transparent, #000 14px); }
+  100% { mask-image: none; }
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  .tableWrap, .scrollEdge {
+    animation: revealEdge linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
 
 .tableWrap {
   background: var(--surface);

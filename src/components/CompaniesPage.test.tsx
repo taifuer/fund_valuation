@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import CompaniesPage from './CompaniesPage';
+import Trends from './CompaniesPage';
+import CompanySection from './CompanySection';
+
+function CompaniesPage() {
+  return <CompanySection><Trends /></CompanySection>;
+}
 import { axisLabelWidth } from '../chartLayout';
 import { companies } from '../data/companies';
 

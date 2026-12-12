@@ -11,11 +11,25 @@ export default defineCompany({
   "sourceName": "Salesforce 投资者关系",
   "sourceUrl": "https://investor.salesforce.com/financials/",
   "latestReport": {
-    "period": "FY2027 Q2",
-    "publishedAt": "2026-08-27",
-    "sourceLabel": "Salesforce FY2027 第二季度 Form 10-Q",
-    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000190/crm-20260731.htm"
+    "period": "FY2027 Q3",
+    "publishedAt": "2026-12-02",
+    "sourceLabel": "Salesforce FY2027 Q3 · GAAP 业绩公告",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000258/crm-q3fy27xexhibit991.htm"
   },
+  "reportReferences": [
+    {
+      "period": "FY2027 Q2",
+      "publishedAt": "2026-08-27",
+      "sourceLabel": "Salesforce FY2027 第二季度 Form 10-Q",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000190/crm-20260731.htm"
+    },
+    {
+      "period": "FY2027 Q3",
+      "publishedAt": "2026-12-03",
+      "sourceLabel": "Salesforce FY2027 Q3 · SEC 10-Q",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000260/crm-20261031.htm"
+    }
+  ],
   "methodologyNote": "财年截至 1 月 31 日；营业收入、营业利润与研发费用采用 U.S. GAAP，第四季度由全年减去前三季度。",
   "employeeScope": "财年末全球员工（FY2018-FY2020 为公司披露下限，此后为精确值）",
   "employeeMarkers": [
@@ -76,7 +90,8 @@ export default defineCompany({
       "FY2026 Q3": 1433,
       "FY2026 Q4": 1619,
       "FY2027 Q1": 1627,
-      "FY2027 Q2": 1687
+      "FY2027 Q2": 1687,
+      "FY2027 Q3": 1704
     }
   },
   "annual": [
@@ -372,6 +387,12 @@ export default defineCompany({
       "2026-07-31",
       11345,
       2331
+    ],
+    [
+      "FY2027 Q3",
+      "2026-10-31",
+      11630,
+      2657
     ]
   ]
 });

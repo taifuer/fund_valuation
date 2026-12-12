@@ -9,7 +9,7 @@
 ## 核心能力
 
 - **全球市场**：首页聚焦指数、资产、ETF 与汇率；覆盖 A 股、美股、港股及日韩台主要指数，现货闭市时可按规则展示活跃期货参考行情
-- **走势分析**：近期视图支持最新至近5年的涨跌幅、现值与风险指标，支持表头排序、点击查看走势；长期视图提供主要指数和资产的月线与年度收益
+- **走势分析**：近期视图支持最新至近5年的涨跌幅、现值与风险指标，支持表头排序、点击查看走势；长期视图提供指数和资产的月线、年度收益及 2 至 4 个标的同区间对比
 - **QDII 基金**：独立基金页按需加载，按主动、指数分类，展示官方净值与历史表现；主动基金另提供待公布估值、实时参考和持仓穿透。默认指数基金统一仅采用官方净值，不参与持仓估算
 - **公司趋势**：以离线数据呈现 53 家代表企业的经营指标，并补充可核验的期末市值、逐期来源与官方财报日程
 - **本地数据层**：Flask API 只读取 SQLite 快照，独立 worker 负责抓取、校验、持久化与定期维护
@@ -59,7 +59,7 @@ npm run dev
 
 ![公司](./demo/company.png)
 
-更多界面：[基金](./demo/fund.png) · [长期历史](./demo/history.png) · [区间涨幅](./demo/history_returns.png) · [股票走势](./demo/stock_history.png) · [基金详情](./demo/fund_detail.png) · [基金走势](./demo/fund_history.png) · [基金净值](./demo/fund_value.png)
+更多界面：[基金](./demo/fund.png) · [长期历史](./demo/history.png) · [区间涨幅](./demo/history_returns.png) · [长期对比](./demo/history_compare.png) · [股票走势](./demo/stock_history.png) · [基金详情](./demo/fund_detail.png) · [基金走势](./demo/fund_history.png) · [基金净值](./demo/fund_value.png)
 
 ## 文档
 

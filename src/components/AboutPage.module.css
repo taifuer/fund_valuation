@@ -35,6 +35,15 @@
   margin-top: 8px;
 }
 
+.privacyNote {
+  display: flex;
+  gap: 0.35em;
+}
+
+.privacyNote > span {
+  color: var(--ink-muted);
+}
+
 .section > p a {
   color: #2563eb;
   font-weight: 600;

@@ -84,10 +84,20 @@ def is_close_print(stamp: datetime) -> bool:
     return local.hour * 60 + local.minute == _regular_close(local.date())
 
 
-def regular_print(raw: str, package: datetime | None, anchor: datetime) -> datetime | None:
+def regular_print(raw: str, package: datetime | None, anchor: datetime, *,
+                  price: float | None = None, previous: float | None = None,
+                  change: float | None = None) -> datetime | None:
     regular = source_time(raw, anchor)
     if regular and is_core_print(regular) and regular <= anchor:
         return regular
+    # Only Sina's dedicated regular field [25] can report the closing print
+    # a minute or two late. Never extend the session or apply this to [24].
+    if (regular and package and regular <= package <= anchor and price and price > 0
+            and previous and previous > 0 and change is not None
+            and abs((price / previous - 1) * 100 - change) <= 0.015):
+        close = _regular_close(regular.date())
+        if close and 0 < regular.hour * 60 + regular.minute - close <= 2:
+            return regular.replace(hour=close // 60, minute=close % 60)
     return package if not raw and package and is_core_print(package) else None
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { intervalMetrics, formatReturn, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
+import { selectYearToDate, intervalMetrics, formatReturn, returnTone, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
 import { nextChartIndex } from '../chartKeyboard';
 import { fetchMarketHistory } from '../api';
 import { useChartWidth } from '../hooks/useChartWidth';
@@ -43,16 +43,6 @@ function selectRange(points: MarketHistoryPoint[], days: number | null): MarketH
   const startIndex = points[firstAfterCutoff].date === cutoff ? firstAfterCutoff : firstAfterCutoff - 1;
   const sliced = points.slice(startIndex);
   return sliced.length >= 2 ? sliced : points.slice(-2);
-}
-
-function selectYearToDate(points: MarketHistoryPoint[]): MarketHistoryPoint[] {
-  if (points.length === 0) return points;
-  const latest = points[points.length - 1];
-  const yearStart = `${latest.date.slice(0, 4)}-01-01`;
-  const firstThisYear = points.findIndex((point) => point.date >= yearStart);
-  if (firstThisYear < 0) return points;
-  const startIndex = points[firstThisYear].date === yearStart ? firstThisYear : Math.max(0, firstThisYear - 1);
-  return points.slice(startIndex);
 }
 
 function tickCount(range: RangeKey): number {
@@ -192,7 +182,7 @@ export default function MarketHistoryModal(props: Props) {
   );
 }
 
-export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Props, 'onClose'>) {
+export function MarketHistoryChart({ item, currentQuote, initialRange = '3m', asOf }: Omit<Props, 'onClose'>) {
   const [range, setRange] = useState<RangeKey>(initialRange);
   const cacheKey = item.history ? `${item.history.source}:${item.history.symbol}` : item.sinaSymbol;
   const [history, setHistory] = useState<MarketHistoryPoint[]>(() => historyCache.get(cacheKey) ?? []);
@@ -284,7 +274,6 @@ export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Pro
   const activeReturn = activePoint ? intervalMetrics([visible[0], activePoint], point => point.close).returnPct : null;
   const tooltipX = activePosition ? Math.max(4, Math.min(activePosition.x + 10, chartWidth - 140)) : 0;
   const tooltipY = activePosition ? Math.min(Math.max(activePosition.y - 58, 8), 144) : 0;
-  const up = (metrics?.returnPct ?? 0) >= 0;
   const displayLoading = loading;
   // '暂无历史行情' is the empty-sentinel; any other non-null error is a real
   // failure. Branching on the sentinel (not on the failure string) keeps this
@@ -322,7 +311,6 @@ export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Pro
             </button>
           ))}
         </div>
-
         {displayLoading && <div className={styles.state} role="status">历史行情加载中...</div>}
         {!displayLoading && displayError && <div className={styles.stateError} role="alert">{displayError}</div>}
         {!displayLoading && !displayError && displayEmpty && <div className={styles.state}>暂无历史行情</div>}
@@ -332,7 +320,7 @@ export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Pro
             <div className={styles.metrics}>
               <div>
                 <span>区间涨跌</span>
-                <strong className={up ? styles.up : styles.down}>
+                <strong className={returnTone(metrics.returnPct, styles.up, styles.down)}>
                   {formatReturn(metrics.returnPct)}
                 </strong>
               </div>
@@ -341,7 +329,7 @@ export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Pro
                 <strong className={styles.down}>{metrics.drawdown === null ? '--' : `${metrics.drawdown.toFixed(2)}%`}</strong>
               </div>
               <div>
-                <span>最新价格</span>
+                <span>区间末收盘</span>
                 <strong>{formatValue(metrics.last.rawClose ?? metrics.last.close)}</strong>
               </div>
               <div>
@@ -380,7 +368,7 @@ export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Pro
                       <rect className={styles.tooltipBox} width="136" height="50" rx="6" />
                       <text className={styles.tooltipText} x="8" y="16">{formatPointDate(activePoint.date)}</text>
                       <text className={styles.tooltipText} x="8" y="31">价格 {formatValue(activePoint.close)}</text>
-                      <text className={(activeReturn ?? 0) >= 0 ? styles.tooltipUp : styles.tooltipDown} x="8" y="46">
+                      <text className={returnTone(activeReturn, styles.tooltipUp, styles.tooltipDown, styles.tooltipText)} x="8" y="46">
                         区间 {formatReturn(activeReturn)}
                       </text>
                     </g>
@@ -396,7 +384,13 @@ export function MarketHistoryChart({ item, initialRange = '3m', asOf }: Omit<Pro
                 ))}
               </svg>
             </div>
-          <p className={styles.note}>{incompleteRange ? '所选区间历史不足，以下为实际可用区间：' : ''}{metrics.first.date} 至 {metrics.last.date} · 历史收盘数据，不含盘中行情。{metrics.returnPct === null ? '历史覆盖不足或存在待核实除权断点，暂不计算收益与回撤。' : history.some(point => point.adjusted) ? '走势与区间指标按分红、拆分数据调整；最新价格为未复权收盘价。' : ''}</p>
+          <p className={styles.note}>{incompleteRange ? '所选区间历史不足，以下为实际可用区间：' : ''}{metrics.first.date} 至 {metrics.last.date} · 历史收盘数据，不含盘中行情。{metrics.returnPct === null ? '历史覆盖不足或存在待核实除权断点，暂不计算收益与回撤。' : history.some(point => point.adjusted) ? '走势与区间指标按分红、拆分数据调整；区间末收盘为未复权价格。' : ''}</p>
+          {item.history?.source === 'sina-futures' && <p className={styles.note}>
+            期货报价与日线收盘的时点、涨跌基准和换月规则可能不同。
+          </p>}
+          {currentQuote?.dateReliable !== false && currentQuote?.time && <p className={styles.note}>
+            {currentQuote.symbol === item.futures?.sinaSymbol ? '期货' : '概览'}行情时间（北京）{currentQuote.time}
+          </p>}
           </>
         )}
     </>

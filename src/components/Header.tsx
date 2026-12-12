@@ -1,5 +1,6 @@
-import { useState, useEffect, type MouseEvent } from 'react';
-import { restoredPagePath } from '../routing';
+import { formatReturn, returnTone } from '../historyMetrics';
+import { useState, useEffect, useRef, type MouseEvent } from 'react';
+import { isPlainLinkClick, restoredPagePath } from '../routing';
 import type { FxRateData } from '../types';
 import type { PageKey } from '../routing';
 import type { SystemStatus } from '../types';
@@ -55,6 +56,41 @@ export default function Header({
   showMarketMeta = activePage === 'overview',
 }: Props) {
   const [time, setTime] = useState(formatTime());
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || !window.matchMedia) return;
+    const mobile = window.matchMedia('(max-width: 640px)');
+    let anchor = window.scrollY;
+    let shown = false;
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY);
+      // Accumulate travel since reversal so small touch movements do not toggle the menu.
+      const next = y > 44 && (shown ? y < anchor + 16 : y <= anchor - 32);
+      if (next !== shown) {
+        shown = next;
+        header.toggleAttribute('data-menu-revealed', shown);
+        anchor = y;
+      }
+      anchor = y <= 44 ? y : shown ? Math.min(anchor, y) : Math.max(anchor, y);
+    };
+    const reset = () => {
+      shown = false;
+      anchor = window.scrollY;
+      header.removeAttribute('data-menu-revealed');
+      window.removeEventListener('scroll', onScroll);
+    };
+    const sync = () => {
+      reset();
+      if (mobile.matches) window.addEventListener('scroll', onScroll, { passive: true });
+    };
+    sync();
+    mobile.addEventListener('change', sync);
+    return () => {
+      mobile.removeEventListener('change', sync);
+      reset();
+    };
+  }, [activePage]);
   const displayRates = FX_ORDER.map((currency) => fxRates.get(currency)).filter((rate): rate is FxRateData => rate != null);
   const freshnessLabel = statusLabel(systemStatus);
 
@@ -70,7 +106,7 @@ export default function Header({
   }
 
   function navigate(event: MouseEvent<HTMLAnchorElement>, page: PageKey) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!isPlainLinkClick(event)) return;
     event.preventDefault();
     if (page === 'overview') reloadToTop();
     else onPageChange(page);
@@ -78,7 +114,7 @@ export default function Header({
 
   return (
     <>
-      <header className={styles.header}>
+      <header ref={headerRef} className={styles.header}>
         <div className={styles.inner}>
           <div className={styles.brand}>
             <Logo />
@@ -117,13 +153,12 @@ export default function Header({
             </div>
               <div className={styles.fxRow}>
                 {displayRates.map((rate) => {
-                  const up = rate.changePercent >= 0;
                   return (
                     <span key={rate.currency} className={styles.fxItem}>
                       <span className={styles.fxPair}>{rate.pair}</span>
                       <span className={styles.fxRate}>{rate.rate.toFixed(4)}</span>
-                      <span className={up ? styles.fxUp : styles.fxDown}>
-                        {up ? '+' : ''}{rate.changePercent.toFixed(2)}%
+                      <span className={returnTone(rate.changePercent, styles.fxUp, styles.fxDown)}>
+                        {formatReturn(rate.changePercent)}
                       </span>
                     </span>
                   );

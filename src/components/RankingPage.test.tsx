@@ -3,13 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchFundHistorySeries, fetchMarketHistory, fetchMarketReturnSummaries } from '../api';
 import type { MarketRangeReturn, MarketReturnSummary, MarketStateData, QuoteData } from '../types';
 import { startAdaptivePolling } from '../polling';
-import { useFundReturnData } from '../hooks/usePageData';
+import { useFundReturnData, useRankingMarketData } from '../hooks/usePageData';
 import type { FundEstimate } from '../hooks/useQuotes';
 import { FUNDS } from '../constants';
-import RankingPage from './RankingPage';
+import Ranking from './RankingPage';
+
+function RankingPage({ funds, quotes, marketStates = new Map(), marketLoading, error = null }: {
+  funds: typeof FUNDS; quotes: Map<string, QuoteData>; marketStates?: Map<string, MarketStateData>;
+  marketLoading: boolean; error?: string | null;
+}) {
+  vi.mocked(useRankingMarketData).mockReturnValue({ quotes, marketStates, loading: marketLoading, error });
+  return <Ranking funds={funds} />;
+}
 
 vi.mock('../api', () => ({ fetchMarketReturnSummaries: vi.fn(), fetchMarketHistory: vi.fn(), fetchFundHistorySeries: vi.fn() }));
-vi.mock('../hooks/usePageData', () => ({ useFundReturnData: vi.fn() }));
+vi.mock('../hooks/usePageData', () => ({ useFundReturnData: vi.fn(), useRankingMarketData: vi.fn() }));
 vi.mock('../polling', () => ({ startAdaptivePolling: vi.fn(() => () => undefined) }));
 
 beforeEach(() => {
@@ -158,7 +166,7 @@ describe('recent row history dialogs', () => {
     await within(screen.getByRole('dialog')).findByRole('img');
   });
 
-  it('uses the same January 1 observation as the summary for continuously traded assets', async () => {
+  it('uses the same prior year-end close as the summary for continuously traded assets', async () => {
     window.history.replaceState({}, '', '/returns?category=asset&range=ytd');
     vi.mocked(fetchMarketHistory).mockResolvedValue([
       { date: '2025-12-31', close: 80 }, { date: '2026-01-01', close: 100 }, { date: '2026-09-15', close: 112 },
@@ -167,8 +175,8 @@ describe('recent row history dialogs', () => {
     fireEvent.click(await screen.findByRole('button', { name: '比特币走势' }));
     const dialog = screen.getByRole('dialog');
     await within(dialog).findByRole('img');
-    expect(within(dialog).getByText('+12.00%')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('2026-01-01 至 2026-09-15');
+    expect(within(dialog).getByText('+40.00%')).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('2025-12-31 至 2026-09-15');
   });
 
   it('shows a failed request or insufficient history without a blank dialog', async () => {
@@ -219,7 +227,7 @@ describe('combined recent returns and risk', () => {
     expect(within(row).getByText('60.00%')).toBeInTheDocument();
     expect(within(row).getByText('2026-09-15')).toBeInTheDocument();
     expect(fetchMarketReturnSummaries).toHaveBeenCalledTimes(1);
-    expect(useFundReturnData).toHaveBeenLastCalledWith([], false);
+    expect(useFundReturnData).toHaveBeenLastCalledWith([], false, expect.any(Boolean));
   });
 
   it('sorts all risk metrics, keeps missing values last, and resets risk sorting for latest', async () => {
@@ -278,7 +286,7 @@ describe('combined recent returns and risk', () => {
     expect(within(row).getByText('2.00')).toBeInTheDocument();
     expect(within(row).getByText('55.00%')).toBeInTheDocument();
     expect(within(row).getByText('2026-09-15')).toBeInTheDocument();
-    expect(useFundReturnData).toHaveBeenLastCalledWith([fund], true);
+    expect(useFundReturnData).toHaveBeenLastCalledWith([fund], true, expect.any(Boolean));
     expect(fetchMarketReturnSummaries).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '最新' }));
     expect(within(row).getByText('-1.00%')).toBeInTheDocument();

@@ -10,7 +10,8 @@ describe('AboutPage', () => {
     expect(screen.getByRole('heading', { name: '关于本站', level: 2 })).toBeInTheDocument();
     expect(screen.queryByText('全球市场、ETF 与 QDII 基金的数据观察工具')).not.toBeInTheDocument();
     expect(screen.queryByText('项目源码')).not.toBeInTheDocument();
-    expect(screen.queryByText('隐私说明')).not.toBeInTheDocument();
+    const privacy = screen.getByText(/^隐私说明：/);
+    expect(privacy.querySelector('[aria-hidden="true"]')).toHaveTextContent('*');
     expect(screen.queryByText('问题反馈', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByText(/交流与问题反馈请联系邮箱/).tagName).toBe('P');
     expect(screen.getByText(/交流与问题反馈请联系邮箱/)).toHaveTextContent('交流与问题反馈请联系邮箱：taifu@taifua.com。');

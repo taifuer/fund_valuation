@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useEffect, useState } from 'react';
+import { formatReturn, returnTone } from '../historyMetrics';
 import type {
   Fund,
   FundEstimateProjection,
@@ -306,10 +307,11 @@ const FundCard = memo(function FundCard({
     ? `${formatDate(projection.targetDate)} ${projection.kind === 'pending' ? '待公布' : '实时参考'}`
     : '实时估算';
   const officialKindLabel = `${formatDate(officialNAV.navDate)} 已出净值`;
-  const up = displayChange >= 0;
-  const estBoxCls = up ? styles.estimateBox : styles.estimateBoxDown;
-  const officialUp = (officialNAV.officialChange ?? 0) >= 0;
-  const officialBoxCls = officialUp ? styles.estimateBox : styles.estimateBoxDown;
+  const estimateReturn = displayNav == null ? null : displayChange;
+  const estimateTone = returnTone(estimateReturn, styles.up, styles.down);
+  const officialTone = returnTone(officialNAV.officialChange, styles.up, styles.down);
+  const estBoxCls = returnTone(estimateReturn, styles.estimateBox, styles.estimateBoxDown);
+  const officialBoxCls = returnTone(officialNAV.officialChange, styles.estimateBox, styles.estimateBoxDown);
   const estimateIsPrimary = !officialOnly && sortMode !== 'official';
   const tagCls = displayState === 'LIVE'
     ? styles.estLiveTagUp
@@ -362,13 +364,11 @@ const FundCard = memo(function FundCard({
                 {projection?.quality?.status === 'limited' && <sup className={styles.qualityNote}
                   title="部分估算输入受限，详情见持仓说明" aria-label="估算输入受限">*</sup>}
               </span>
-              <span className={`${styles.navBoxValue} ${up ? styles.up : styles.down}`}>
+              <span className={`${styles.navBoxValue} ${estimateTone}`}>
                 {displayNav !== null ? displayNav.toFixed(4) : '--'}
               </span>
-              <span className={`${styles.navBoxChange} ${up ? styles.up : styles.down}`}>
-                {displayNav !== null
-                  ? `${up ? '+' : ''}${displayChange.toFixed(2)}%`
-                  : unavailableEstimateLabel}
+              <span className={`${styles.navBoxChange} ${estimateTone}`}>
+                {displayNav !== null ? formatReturn(displayChange) : unavailableEstimateLabel}
               </span>
               <span className={`${styles.estLiveTag} ${tagCls}`}>{estimateStateLabel}</span>
               <span className={styles.navDataTime} title={projection ? `行情时间为北京时间；快照计算时间 ${formatAsOf(projection.asOf)}` : '北京时间'}>{timeLabel ?? ''}</span>
@@ -382,11 +382,11 @@ const FundCard = memo(function FundCard({
             aria-label={officialKindLabel}
           >
             <span className={styles.navKindLabel}>{officialKindLabel}</span>
-            <span className={`${styles.navBoxValue} ${officialOnly || !estimateIsPrimary ? (officialUp ? styles.up : styles.down) : ''}`}>
+            <span className={`${styles.navBoxValue} ${officialOnly || !estimateIsPrimary ? officialTone : ''}`}>
               {officialNAV.nav.toFixed(4)}
             </span>
-            <span className={`${styles.navBoxChange} ${officialUp ? styles.up : styles.down}`}>
-              {officialNAV.officialChange == null ? '--' : `${officialUp ? '+' : ''}${officialNAV.officialChange.toFixed(2)}%`}
+            <span className={`${styles.navBoxChange} ${officialTone}`}>
+              {formatReturn(officialNAV.officialChange)}
             </span>
             {officialOnly && <span className={styles.officialOnlyTag}>仅官方净值</span>}
           </div>

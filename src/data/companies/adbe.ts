@@ -11,10 +11,10 @@ export default defineCompany({
   "sourceName": "Adobe 投资者关系",
   "sourceUrl": "https://www.adobe.com/investor-relations.html",
   "latestReport": {
-    "period": "FY2026 Q3",
-    "publishedAt": "2026-09-10",
-    "sourceLabel": "Adobe FY2026 Q3 · SEC 8-K 业绩公告",
-    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000147/adbeex991q326.htm"
+    "period": "FY2026 Q4",
+    "publishedAt": "2026-12-09",
+    "sourceLabel": "Adobe FY2026 Q4 · GAAP 业绩公告",
+    "sourceUrl": "https://news.adobe.com/news/2026/12/adobe-q4fy26-financial-results"
   },
   "reportReferences": [{
     "period": "FY2026 Q3",
@@ -42,7 +42,8 @@ export default defineCompany({
       "FY2022": 2987,
       "FY2023": 3473,
       "FY2024": 3944,
-      "FY2025": 4294
+      "FY2025": 4294,
+      "FY2026": 4829
     },
     "quarterly": {
       "FY2018 Q1": 348.769,
@@ -79,7 +80,8 @@ export default defineCompany({
       "FY2025 Q4": 1098,
       "FY2026 Q1": 1110,
       "FY2026 Q2": 1198,
-      "FY2026 Q3": 1288
+      "FY2026 Q3": 1288,
+      "FY2026 Q4": 1233
     }
   },
   "annual": [
@@ -138,6 +140,12 @@ export default defineCompany({
       23769,
       8706,
       31360
+    ],
+    [
+      "FY2026",
+      "2026-11-27",
+      26642,
+      9428
     ]
   ],
   "quarterly": [
@@ -350,6 +358,12 @@ export default defineCompany({
       "2026-08-28",
       6760,
       2354
+    ],
+    [
+      "FY2026 Q4",
+      "2026-11-27",
+      6866,
+      2418
     ]
   ]
 });

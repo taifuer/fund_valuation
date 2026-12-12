@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatReturn as signedPercent, returnTone } from '../historyMetrics';
 import type { FundEstimateProjection, Holding, MarketStateData, QuoteData } from '../types';
 import {
   displayStateLabel,
@@ -42,9 +43,6 @@ function shortDate(value: string): string {
   return match ? `${match[1]}/${match[2]}` : value;
 }
 
-function signedPercent(value: number): string {
-  return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
-}
 
 export function formatHoldingPeriod(holdings: Holding[]): string {
   const reportDates = holdings
@@ -102,28 +100,29 @@ export default function HoldingsTable({
 
   return (
     <div className={styles.container} onClick={(e) => e.stopPropagation()}>
+      <div className={styles.scroll} tabIndex={0} role="region" aria-label="持仓明细">
       <table className={styles.table}>
         <colgroup>
           <col className={styles.colStock} />
           <col className={styles.colWeight} />
-          <col className={styles.colCurrency} />
-          <col className={styles.colDate} />
-          <col className={styles.colPrice} />
           <col className={styles.colChange} />
-          <col className={styles.colFx} />
           <col className={styles.colContrib} />
+          <col className={styles.colPrice} />
+          <col className={styles.colCurrency} />
+          <col className={styles.colFx} />
+          <col className={styles.colDate} />
           <col className={styles.colState} />
         </colgroup>
         <thead>
           <tr>
             <th>股票</th>
             <th className={styles.right}>权重</th>
-            <th className={styles.right}>币种</th>
-            <th className={styles.right} title="行情时间（北京时间）">日期</th>
-            <th className={styles.right}>现价</th>
             <th className={styles.right}>涨跌幅</th>
-            <th className={styles.right}>汇率</th>
             <th className={styles.right}>贡献</th>
+            <th className={styles.right}>现价</th>
+            <th className={styles.right}>币种</th>
+            <th className={styles.right}>汇率</th>
+            <th className={styles.right} title="行情时间（北京时间）">日期</th>
             <th className={styles.right}>状态</th>
           </tr>
         </thead>
@@ -134,7 +133,6 @@ export default function HoldingsTable({
             const excluded = estimateEnabled && projectionRequired && !contribution;
             const q = quoteSupported && !excluded ? quoteMap.get(h.sinaSymbol) : undefined;
             const priceChange = contribution?.priceChangePercent ?? q?.changePercent ?? null;
-            const up = (priceChange ?? 0) >= 0;
             const fxChange = contribution?.fxChangePercent ?? currencyChanges[h.currency] ?? 0;
             const rmbChange = priceChange == null
               ? 0
@@ -165,21 +163,21 @@ export default function HoldingsTable({
                   </div>
                 </td>
                 <td className={styles.right}>{(h.weight * 100).toFixed(h.weight < 0.01 ? 2 : 1)}%</td>
-                <td className={styles.right}>{h.currency || '--'}</td>
-                <td className={`${styles.right} ${displayTime?.estimated ? styles.estimatedDate : ''}`}
-                  title={input?.time ? `${input.time}（北京时间）；${input.session === 'overnight' ? `美股交易日 ${input.date}；` : ''}来源 ${input.source ?? '--'}` : contribution ? '旧快照未记录实际行情时间，仅显示估值目标日' : '北京时间'}>
-                  {displayTime?.label ?? '-'}
-                </td>
-                <td className={styles.right}>{displayPrice ?? '-'}</td>
-                <td className={`${styles.right} ${up ? styles.up : styles.down}`}>
+                <td className={`${styles.right} ${returnTone(priceChange, styles.up, styles.down)}`}>
                   {priceChange == null ? '-' : signedPercent(priceChange)}
                 </td>
-                <td className={`${styles.right} ${fxChange >= 0 ? styles.up : styles.down}`}
+                <td className={`${styles.right} ${returnTone(contrib, styles.up, styles.down)}`}>
+                  {estimateEnabled && hasValue && contrib != null ? signedPercent(contrib) : '-'}
+                </td>
+                <td className={styles.right}>{displayPrice ?? '-'}</td>
+                <td className={styles.right}>{h.currency || '--'}</td>
+                <td className={`${styles.right} ${returnTone(fxChange, styles.up, styles.down)}`}
                   title={contribution?.fxInput?.date ? `汇率参考日期 ${contribution.fxInput.date}` : undefined}>
                   {h.currency === 'CNY' || excluded ? '-' : signedPercent(fxChange)}
                 </td>
-                <td className={`${styles.right} ${(contrib ?? 0) >= 0 ? styles.up : styles.down}`}>
-                  {estimateEnabled && hasValue && contrib != null ? signedPercent(contrib) : '-'}
+                <td className={`${styles.right} ${displayTime?.estimated ? styles.estimatedDate : ''}`}
+                  title={input?.time ? `${input.time}（北京时间）；${input.session === 'overnight' ? `美股交易日 ${input.date}；` : ''}来源 ${input.source ?? '--'}` : contribution ? '旧快照未记录实际行情时间，仅显示估值目标日' : '北京时间'}>
+                  {displayTime?.label ?? '-'}
                 </td>
                 <td className={styles.right}>
                   <span
@@ -193,6 +191,7 @@ export default function HoldingsTable({
           })}
         </tbody>
       </table>
+      </div>
       {holdings.length > 20 && <div className={styles.moreRow}>
         <button type="button" className={styles.moreButton} onClick={() => setShowAll(value => !value)} aria-expanded={showAll}>
           {showAll ? '收起' : `显示全部 ${holdings.length} 项`}
@@ -202,8 +201,8 @@ export default function HoldingsTable({
         <div className={styles.footer}>估算输入不足或无法对齐，暂不生成估值。</div>
       ) : estimateEnabled ? (
         <div className={styles.footer}>
-          估算涨跌
-          <span className={`${styles.footerStrong} ${estimateChange >= 0 ? styles.up : styles.down}`}>
+          <span className={styles.footerLabel}>估算涨跌</span>
+          <span className={`${styles.footerStrong} ${returnTone(estimateChange, styles.up, styles.down)}`}>
             {signedPercent(estimateChange)}
           </span>
           <span style={{ fontSize: 11, color: 'var(--ink-faint)' }}>

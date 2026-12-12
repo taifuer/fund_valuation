@@ -2,6 +2,13 @@ interface PerformancePoint {
   returnSegment?: number;
 }
 
+export function selectYearToDate<T extends { date: string }>(points: T[]): T[] {
+  if (!points.length) return [];
+  const year = points[points.length - 1].date.slice(0, 4);
+  const first = points.findIndex(point => point.date.startsWith(year));
+  return points.slice(Math.max(0, first - 1));
+}
+
 export function historyCutoff(latestDate: string, days: number): string {
   const value = new Date(`${latestDate}T12:00:00Z`);
   if (days === 365 * 5) {
@@ -37,6 +44,11 @@ export function intervalMetrics<T extends PerformancePoint>(points: T[], value: 
   return { returnPct: (value(points[points.length - 1]) / value(points[0]) - 1) * 100, drawdown };
 }
 
-export function formatReturn(value: number | null): string {
-  return value === null ? '--' : `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
+export function returnTone(value: number | null | undefined, up: string, down: string, flat = ''): string {
+  if (value == null || !Number.isFinite(value) || Math.abs(value) < 0.005) return flat;
+  return value > 0 ? up : down;
+}
+
+export function formatReturn(value: number | null | undefined): string {
+  return value == null || !Number.isFinite(value) ? '--' : Math.abs(value) < 0.005 ? '0.00%' : `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 }

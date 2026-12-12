@@ -170,7 +170,40 @@
   animation: livePulse 1.8s ease-in-out infinite;
 }
 
+@media (max-width: 640px) {
+  .sectionToggle { font-size: 14px; min-height: 28px; margin-bottom: 4px; }
+  .card { --card-inset: 5px; padding: 5px var(--card-inset) 4px; }
+  .label {
+    display: block;
+    text-align: left;
+    font-size: 12px;
+    padding-left: 2px;
+    margin-bottom: 4px;
+  }
+  .change { font-size: 13px; margin-bottom: 5px; }
+  .state {
+    float: right;
+    position: static;
+    font-size: 11px;
+    margin: -5px calc(0px - var(--card-inset)) 0 2px;
+    padding-inline: 3px;
+  }
+  .quoteDate, .ytdReturn { position: static; font-size: 11px; line-height: 16px; }
+  .cardMeta { display: flex; flex-wrap: wrap; column-gap: 3px; }
+  .quoteDate { margin-left: auto; }
+}
+
+@media (max-width: 359px) {
+  .cardMeta { margin-inline: -2px; }
+}
+
+@media (min-width: 390px) and (max-width: 640px) {
+  .quoteDate, .ytdReturn { font-size: var(--font-small); }
+  .card { --card-inset: 7px; }
+}
+
 .up { color: var(--color-up); }
+.neutral { color: var(--ink-muted); }
 .down { color: var(--color-down); }
 
 .skeleton {

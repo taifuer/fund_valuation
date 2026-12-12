@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import type { QuoteData, IndexConfig, MarketReturnSummary, MarketStateData } from '../types';
+import { marketLocalDate } from '../marketHours';
+import { formatReturn, returnTone } from '../historyMetrics';
 import { INDICES, MARKET_ASSETS, ETF_ASSETS } from '../constants';
 import { fetchMarketReturnSummaries } from '../api';
 import {
@@ -107,7 +109,7 @@ function Card({
       </div>
     );
   }
-  const up = displayData.change >= 0;
+  const change = displayData.changePercent;
   const activeState = useFutures && idx.futures ? futuresState : state;
   const displayState = quoteDisplayState({
     quote: displayData,
@@ -126,6 +128,10 @@ function Card({
     ? { ...displayData, time: lastTradingDay }
     : displayData;
   const displayTime = quoteDisplayTime(datedQuote);
+  const settled = ['closed', 'holiday', 'weekend'].includes(displayState);
+  const tradeDate = settled && !useFutures && !idx.sinaSymbol.startsWith('hf_')
+    ? marketLocalDate(idx.sinaSymbol, datedQuote.time) ?? datedQuote.time.slice(0, 10) : null;
+  const hasTradeDate = tradeDate && /^\d{4}-\d\d-\d\d$/.test(tradeDate);
 
   function stateClassName(currentState: QuoteDisplayState): string {
     if (currentState === 'futuresLive') return styles.stateFutures;
@@ -148,17 +154,20 @@ function Card({
       </span>
       <div className={styles.label}>{useFutures ? idx.futures?.label : idx.name}</div>
       <div className={styles.price}>{displayData.price.toLocaleString()}</div>
-      <div className={`${styles.change} ${up ? styles.up : styles.down}`}>
-        {up ? '+' : ''}{displayData.changePercent.toFixed(2)}%
+      <div className={`${styles.change} ${returnTone(change, styles.up, styles.down, styles.neutral)}`}>
+        {formatReturn(change)}
       </div>
-      {ytdReturn && (
-        <span className={styles.ytdReturn}>
-          今年 {ytdReturn.returnPercent === null ? '--' : `${ytdReturn.returnPercent >= 0 ? '+' : ''}${ytdReturn.returnPercent.toFixed(2)}%`}
+      <div className={styles.cardMeta}>
+        {ytdReturn && (
+          <span className={styles.ytdReturn}>
+            今年 {formatReturn(ytdReturn.returnPercent)}
+          </span>
+        )}
+        <span className={`${styles.quoteDate} ${displayTime.estimated ? styles.quoteDateEstimated : ''}`}
+          title={displayTime.estimated ? '最近交易日' : `行情时间（北京）${displayData.time}`}>
+          {hasTradeDate ? `交易日 ${tradeDate.slice(5).replace('-', '/')}` : displayTime.label}
         </span>
-      )}
-      <span className={`${styles.quoteDate} ${displayTime.estimated ? styles.quoteDateEstimated : ''}`}>
-        {displayTime.label}
-      </span>
+      </div>
     </button>
   );
 }

@@ -7,7 +7,7 @@ import type { HistoryComparison, LongHistoryAsset, LongHistoryCatalog, LongHisto
 
 vi.mock('../api', () => ({ fetchLongHistory: vi.fn() }));
 const performance = { startPeriod: '2024-12', endPeriod: '2025-12', startClose: 100, endClose: 120, months: 12, change: 20, cagr: 20, reason: '', cagrReason: '' };
-const asset = (id: string, name: string): LongHistoryAsset => ({
+const asset = (id: string, name: string): Required<Pick<LongHistoryAsset, 'annual'>> & LongHistoryAsset => ({
   id, name, group: 'usa', basis: 'price', unit: '点', firstDate: '2024-12-31', lastDate: '2025-12-31',
   count: 2, note: '价格涨跌，不含股息再投资。', refreshFailed: false, sources: ['腾讯财经'],
   performance: { '5': performance, '10': performance, '20': performance, '30': performance, all: performance },
@@ -383,7 +383,7 @@ describe('long-term history page', () => {
   });
 
   it('shows lifetime ranges per row and leaves missing data unranked', async () => {
-    window.history.replaceState({}, '', '/history?view=change');
+    window.history.replaceState({}, '', '/history?view=change&range=all');
     render(<LongHistoryPage />);
     const table = await screen.findByRole('table', { name: '区间涨幅' });
     expect(screen.getByLabelText('历史时间区间')).toHaveValue('all');
@@ -391,7 +391,7 @@ describe('long-term history page', () => {
     expect(screen.queryByText('共同区间')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('涨幅统计区间')).not.toBeInTheDocument();
     expect(table.querySelector('tbody tr td:last-child')).toHaveTextContent('2020-12 至 2025-12');
-    expect(table.querySelector('tbody th')).not.toHaveTextContent('2020-12');
+    expect(table.querySelector('tbody th')).toHaveTextContent('2020-12 起');
     expect(table).toHaveTextContent('2020-12');
     expect(table).toHaveTextContent('至 2025-12');
     expect(screen.getByText(/起点和跨度不同/)).toBeInTheDocument();

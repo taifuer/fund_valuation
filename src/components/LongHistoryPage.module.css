@@ -10,6 +10,23 @@
 .segmentButtonActive { composes: segmentButtonActive from './AnalysisBase.module.css'; }
 .groups { composes: segmented from './AnalysisBase.module.css'; }
 .assets { display: flex; flex-wrap: wrap; gap: 5px 8px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.selectors, .overlayReading, .picker { display: flex; gap: 8px; align-items: center; }
+.selectors, .overlayReading { flex-wrap: wrap; margin: 12px 0; }
+.overlayReading { gap: 6px 18px; color: var(--ink-muted); font-size: var(--font-small); font-variant-numeric: tabular-nums; }
+.swatch { width: 4px; height: 18px; border-radius: 2px; }
+.picker { min-width: 0; gap: 5px; }
+.pickSelect { composes: selectWrap from './AnalysisBase.module.css'; }
+.pickSelect .rangeSelect { min-width: 0; width: 136px; }
+.picker button { color: var(--ink-muted); background: none; border: 0; font-size: 18px; cursor: pointer; width: 26px; height: 34px; }
+.addSeries { composes: actionButton from './AnalysisBase.module.css'; }
+@media (max-width: 720px) {
+  .selectors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .pickSelect { flex: 1; min-width: 0; }
+  .pickSelect .rangeSelect { width: 100%; padding-left: 6px; padding-right: 20px; }
+  .picker { gap: 2px; }
+  .overlayReading { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+  .overlayReading span { grid-column: 1 / -1; }
+}
 .assetChoice { composes: choiceButton from './AnalysisBase.module.css'; }
 .assetHeader { margin: 18px 0 12px; justify-content: space-between; }
 .assetHeader h3, .tableHeading h3 { font-size: 16px; margin: 0; line-height: 1.5; }
@@ -69,7 +86,11 @@
 .more button, .message button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-muted); font-size: var(--font-small); padding: 7px 13px; cursor: pointer; min-height: 34px; }
 .message { min-height: 48px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--ink-muted); }
 .page button:focus-visible, .rangeSelect:not([data-pointer-focus]):focus-visible, .chart:focus-visible, .tableScroll:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.comparisonTable .periodStart { display: none; }
 @media (max-width: 720px) {
+  .comparisonTable th[scope="row"] { padding-block: 5px; }
+  .comparisonTable .assetLink { padding: 0; }
+  .comparisonTable th .periodStart { display: block; font-size: 11px; margin-top: 1px; line-height: 1.3; }
   .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
   .groups { grid-column: 1 / -1; width: 100%; flex-wrap: nowrap; }
   .groups .segmentButton { flex: 1; min-width: 0; padding: 0 6px; }

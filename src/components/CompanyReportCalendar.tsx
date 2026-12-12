@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { companyFundamentalsDataset } from '../data/companyFundamentals';
+import { companies } from '../data/companies';
 import { companyReportEvents } from '../data/companyReportCalendar';
 import styles from './CompanyReportCalendar.module.css';
 
@@ -46,10 +46,14 @@ function displayDate(value: string) {
 
 export default function CompanyReportCalendar() {
   const today = beijingToday();
+  const statusText = (event: typeof companyReportEvents[number]) => {
+    if (event.status === 'reported') return '已披露';
+    return event.publishedAt < today ? '待核实' : '已确认';
+  };
   const initialMonth = today.slice(0, 7);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const companyById = useMemo(
-    () => new Map(companyFundamentalsDataset.companies.map((company) => [company.id, company])),
+    () => new Map(companies.map((company) => [company.id, company])),
     [],
   );
   const eventsByDate = useMemo(() => {
@@ -148,6 +152,9 @@ export default function CompanyReportCalendar() {
               <div className={styles.dayEvents}>
                 {events.map((event) => {
                   const company = companyById.get(event.companyId);
+                  const name = company?.name ?? event.companyId;
+                  const shortTicker = company && name.length > 5 && /^[A-Z]{1,5}$/.test(company.ticker)
+                    ? company.ticker : undefined;
                   return (
                     <a
                       key={`${event.companyId}-${event.period}-${event.status}`}
@@ -155,9 +162,15 @@ export default function CompanyReportCalendar() {
                       href={event.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      title={`${company?.name ?? event.companyId} · ${event.period} · ${event.status === 'scheduled' ? '已确认' : '已披露'}`}
+                      aria-label={name}
+                      title={`${name} · ${event.period} · ${statusText(event)}`}
                     >
-                      {company?.name ?? event.companyId}
+                      {shortTicker ? (
+                        <>
+                          <span className={styles.fullName}>{name}</span>
+                          <span className={styles.ticker}>{shortTicker}</span>
+                        </>
+                      ) : name}
                     </a>
                   );
                 })}
@@ -186,7 +199,7 @@ export default function CompanyReportCalendar() {
               <strong>{company?.name ?? event.companyId}</strong>
               <span>{event.period}</span>
               <em className={event.status === 'scheduled' ? styles.scheduledStatus : styles.reportedStatus}>
-                {event.status === 'scheduled' ? '已确认' : '已披露'}
+                {statusText(event)}
               </em>
               <small>{event.sourceLabel ?? '官方公告'}</small>
             </a>

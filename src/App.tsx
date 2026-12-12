@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { updatePageMetadata } from './pageMetadata';
 import { useQuotes } from './hooks/useQuotes';
-import { useOverviewData, useRankingMarketData, useSystemStatus } from './hooks/usePageData';
+import { useOverviewData, useSystemStatus } from './hooks/usePageData';
 import { fetchApiMeta, fetchFundNavs, fetchSinaFundNavs, verifyFundManagementToken } from './api';
 import {
   clearFundManagementToken,
@@ -19,6 +19,7 @@ import {
   type FundSortMode,
 } from './fundSorting';
 import {
+  isPlainLinkClick,
   rememberPageSearch,
   restoredPagePath,
   canonicalizePageLocation,
@@ -39,6 +40,7 @@ import githubMark from './assets/github-mark.svg';
 import styles from './App.module.css';
 
 const PerformancePage = lazy(() => import('./components/PerformancePage'));
+const CompanySection = lazy(() => import('./components/CompanySection'));
 const CompaniesPage = lazy(() => import('./components/CompaniesPage'));
 const AboutPage = lazy(() => import('./components/AboutPage'));
 const DiagnosticsPage = lazy(() => import('./components/DiagnosticsPage'));
@@ -121,6 +123,7 @@ export default function App() {
   });
   const pendingFundScrollRef = useRef<string | null>(expandedFundCodeFromPathname(window.location.pathname));
   const fundToolbarRef = useRef<HTMLDivElement>(null);
+  const fundControlsRef = useRef<HTMLDivElement>(null);
 
   const handleFundExpandedChange = useCallback((code: string, expanded: boolean) => {
     const targetPath = `${fundExpansionPath(code, expanded)}${window.location.search}`;
@@ -148,7 +151,6 @@ export default function App() {
   );
   const overviewData = useOverviewData(activePage === 'overview');
   const showMarketMeta = activePage === 'overview';
-  const marketPageData = useRankingMarketData(activePage === 'ranking');
   const systemStatus = useSystemStatus(showMarketMeta);
   const [sortMode, setSortMode] = useState<FundSortMode>(() => choiceFromSearch(window.location.search, 'mode', ['preview', 'pending', 'official'], 'preview'));
   const [sortDirection, setSortDirection] = useState<FundSortDirection>(() => choiceFromSearch(window.location.search, 'order', ['desc', 'asc'], 'desc'));
@@ -164,6 +166,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    if (activePage !== 'funds' && activePage !== 'ranking') return;
     async function loadFundManagementMode() {
       try {
         const meta = await fetchApiMeta();
@@ -194,7 +197,7 @@ export default function App() {
     }
     void loadFundManagementMode();
     return () => { cancelled = true; };
-  }, []);
+  }, [activePage]);
 
   useEffect(() => {
     if (!fundManagerOpen) return;
@@ -266,7 +269,10 @@ export default function App() {
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(`fund-${code}`);
       if (!target) return;
-      const inset = (fundToolbarRef.current?.getBoundingClientRect().height ?? 72) + 8;
+      const toolbar = fundToolbarRef.current;
+      const controls = fundControlsRef.current;
+      const inset = (toolbar?.offsetHeight || (controls
+        ? controls.offsetHeight + parseFloat(getComputedStyle(controls).top) : 72)) + 8;
       window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - inset, behavior: 'auto' });
       pendingFundScrollRef.current = null;
     });
@@ -471,7 +477,7 @@ export default function App() {
             <PageHeading title="QDII 基金" description="估算包含汇率影响，不代表官方净值；时间均为北京时间。" />
             <div className={styles.fundToolbar} ref={fundToolbarRef}>
               <p className={styles.fundSortLabel}>{filteredFunds.length} · {sortLabel}</p>
-              <div className={`${styles.fundControls} ${fundFilter === 'index' ? styles.fundControlsOfficial : ''}`}>
+              <div ref={fundControlsRef} className={`${styles.fundControls} ${fundFilter === 'index' ? styles.fundControlsOfficial : ''}`}>
                 <div className={styles.sortToggle} role="group" aria-label="基金类型筛选">
                   {FUND_FILTERS.map(item => (
                     <button key={item.key} type="button"
@@ -640,18 +646,14 @@ export default function App() {
         </>
       ) : activePage === 'companies' ? (
         <Suspense fallback={<div className={styles.pageFallback}><DataNotice loading message="公司页面加载中..." /></div>}>
-          <CompaniesPage />
+          <CompanySection><CompaniesPage /></CompanySection>
         </Suspense>
       ) : activePage === 'ranking' || activePage === 'history' ? (
         <Suspense fallback={<div className={styles.pageFallback}><DataNotice loading message="走势页面加载中..." /></div>}>
           <PerformancePage
             mode={activePage}
-            quotes={marketPageData.quotes}
             funds={funds}
-            marketStates={marketPageData.marketStates}
-            marketLoading={marketPageData.loading}
             onModeChange={navigatePage}
-            error={activePage === 'ranking' ? marketPageData.error : null}
           />
         </Suspense>
       ) : activePage === 'about' ? (
@@ -668,7 +670,11 @@ export default function App() {
         <div className={styles.footerInner}>
           <span className={styles.footerCredit}>
             © {new Date().getFullYear()}
-            <a href="https://taifua.com" target="_blank" rel="noreferrer">Fund Valuation</a>
+            <a href="/" onClick={(event) => {
+              if (!isPlainLinkClick(event)) return;
+              event.preventDefault();
+              navigatePage('overview');
+            }}>Fund Valuation</a>
             <a className={styles.footerRepo} href="https://github.com/taifuer/fund_valuation"
               target="_blank" rel="noreferrer" aria-label="GitHub 仓库" title="GitHub 仓库">
               <img src={githubMark} width="16" height="16" alt="" />

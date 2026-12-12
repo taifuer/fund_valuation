@@ -4770,6 +4770,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/crm/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:18.862Z"
+    },
+    {
+      "periodEnd": "2026-10-31",
+      "value": 188606910000,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/crm/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-12T08:02:37.293Z"
     }
   ],
   "adbe": [
@@ -5152,6 +5159,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/adbe/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:21.046Z"
+    },
+    {
+      "periodEnd": "2026-11-27",
+      "value": 91380268000,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/adbe/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-12T08:02:20.823Z"
     }
   ],
   "nvidia": [
@@ -9173,6 +9187,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/avgo/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:53.087Z"
+    },
+    {
+      "periodEnd": "2026-11-01",
+      "value": 1556585226379,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/avgo/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-12T08:02:28.454Z"
     }
   ],
   "appliedMaterials": [

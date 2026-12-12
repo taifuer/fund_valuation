@@ -10,7 +10,7 @@ import {
   fetchSinaFundNavs,
   fetchSystemStatus,
 } from '../api';
-import { ETF_ASSETS, INDICES, MARKET_ASSETS, RANKING_ETFS, RANKING_INDICES } from '../constants';
+import { ETF_ASSETS, INDICES, MARKET_ASSETS, RANKING_INDICES } from '../constants';
 import { pickPollInterval } from '../marketHours';
 import { startAdaptivePolling } from '../polling';
 import type { Fund, FundNavData, FundReturnSummary, FxRateData, MarketStateData, QuoteData, SystemStatus } from '../types';
@@ -221,21 +221,16 @@ export function useOverviewData(enabled: boolean) {
   return { quotes, fxRates, marketStates, loading, error };
 }
 
-export function useRankingMarketData(enabled: boolean) {
+export function useRankingMarketData(enabled: boolean, configs = RANKING_INDICES) {
   const [quotes, setQuotes] = useState<Map<string, QuoteData>>(new Map());
   const [marketStates, setMarketStates] = useState<Map<string, MarketStateData>>(new Map());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const marketStatesRef = useRef<Map<string, MarketStateData>>(new Map());
 
-  const symbols = useMemo(() => (
-    [...new Set([
-      ...RANKING_INDICES.filter((item) => item.quoteMode !== 'close').map((item) => item.sinaSymbol),
-      ...INDICES.flatMap((item) => item.futures?.sinaSymbol ?? []),
-      ...MARKET_ASSETS.map((item) => item.sinaSymbol),
-      ...RANKING_ETFS.map((item) => item.sinaSymbol),
-    ])]
-  ), []);
+  const symbols = useMemo(() => [...new Set(configs
+    .filter(item => item.quoteMode !== 'close')
+    .map(item => item.sinaSymbol))], [configs]);
 
   useEffect(() => {
     if (!enabled) {
@@ -283,7 +278,7 @@ export function useRankingMarketData(enabled: boolean) {
   return { quotes, marketStates, loading, error };
 }
 
-export function useFundReturnData(funds: Fund[], enabled: boolean) {
+export function useFundReturnData(funds: Fund[], enabled: boolean, historical = false) {
   const [fundEstimates, setFundEstimates] = useState<FundEstimate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -309,13 +304,14 @@ export function useFundReturnData(funds: Fund[], enabled: boolean) {
         return;
       }
       try {
+        const summaries = fetchFundReturnSummaries(fundCodes);
         const [navsData, historyData, returnSummaries] = await Promise.all([
-          fetchFundNavs(fundCodes),
-          fetchFundHistory(fundCodes),
-          fetchFundReturnSummaries(fundCodes),
+          historical ? new Map<string, FundNavData>() : fetchFundNavs(fundCodes),
+          historical ? new Map<string, FundNavData>() : fetchFundHistory(fundCodes),
+          summaries,
         ]);
 
-        const missingCodes = fundCodes.filter((code) => !navsData.has(code));
+        const missingCodes = historical ? [] : fundCodes.filter((code) => !navsData.has(code));
         if (missingCodes.length > 0) {
           const sinaNavs = await fetchSinaFundNavs(missingCodes);
           for (const [code, nav] of sinaNavs) {
@@ -348,7 +344,7 @@ export function useFundReturnData(funds: Fund[], enabled: boolean) {
       cancelled = true;
       stopPolling();
     };
-  }, [enabled, fundKey, funds]);
+  }, [enabled, fundKey, funds, historical]);
 
   return { fundEstimates, loading, error };
 }

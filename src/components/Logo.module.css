@@ -4,6 +4,10 @@
   width: 38px;
 }
 
+@media (max-width: 640px) {
+  .logo { width: 32px; height: 32px; }
+}
+
 .mark {
   display: block;
   height: 100%;

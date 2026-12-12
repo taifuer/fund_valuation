@@ -31,12 +31,13 @@
 
 @media (max-width: 640px) {
   .page {
-    padding: 20px var(--page-gutter) 28px;
+    padding: 12px var(--page-gutter) 24px;
   }
 
   .header {
     align-items: flex-start;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    padding-bottom: 8px;
   }
 }

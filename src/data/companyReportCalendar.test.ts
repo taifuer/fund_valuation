@@ -25,8 +25,6 @@ describe('company report calendar', () => {
   it('keeps future events limited to explicitly confirmed announcements', () => {
     const scheduled = companyReportEvents.filter((event) => event.status === 'scheduled');
     for (const [id, period, date, host] of [
-      ['crm', 'FY2027 Q3', '2026-12-02', 'investor.salesforce.com'],
-      ['broadcom', 'FY2026 Q4', '2026-12-09', 'investors.broadcom.com'],
       ['oracle', 'FY2027 Q2', '2026-12-14', 'investor.oracle.com'],
       ['micron', 'FY2027 Q1', '2026-12-17', 'investors.micron.com'],
     ]) {

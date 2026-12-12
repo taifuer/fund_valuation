@@ -172,6 +172,9 @@ report.summary = summarizeCompanyReview(report);
 if (strict && report.summary.coverage === 'partial') process.exitCode = 1;
 console.log(companyReviewMarkdown(report));
 if (process.env.GITHUB_STEP_SUMMARY) {
+  if (report.summary.newPeriods.length) {
+    console.warn(`::warning::New company reports: ${report.summary.newPeriods.map(item => item.company).join(', ')}`);
+  }
   await appendFile(process.env.GITHUB_STEP_SUMMARY, companyReviewMarkdown(report));
   if (report.summary.coverage === 'partial') {
     console.warn(`::warning::Company report check is partial: ${report.summary.unverifiedSources.length} source(s) were not verified. See the job summary.`);

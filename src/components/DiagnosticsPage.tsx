@@ -50,6 +50,7 @@ export default function DiagnosticsPage() {
   const checkedAt = Number(health?.updatedAt);
   const requestRoutes = (requestMetrics?.routes ?? []) as Array<Record<string, unknown>>;
   const workerTasks = (payload?.workerTasks ?? []) as Array<Record<string, unknown>>;
+  const calendars = payload?.calendarCoverage as Record<string, {pending?: string[]}> | undefined;
   const historyCoverage = payload?.historyCoverage as Record<string, unknown> | undefined;
   const coverageSummary = historyCoverage?.summary as Record<string, unknown> | undefined;
   const coverageFunds = Array.isArray(historyCoverage?.funds)
@@ -104,6 +105,10 @@ export default function DiagnosticsPage() {
             <div><span>历史未追平</span><strong>{numberValue(coverageSummary ?? null, 'marketsStale')}</strong></div>
             <div><span>历史更新失败</span><strong>{numberValue(coverageSummary ?? null, 'marketRefreshErrors')}</strong></div>
             <div><span>汇率缺失</span><strong>{numberValue(coverageSummary ?? null, 'fxCurrenciesMissing')}</strong></div>
+            {Object.entries(calendars ?? {}).map(([year, calendar]) =>
+              <div key={year}><span>{year} 年交易日历待核实</span>
+                <strong>{calendar.pending?.length ? calendar.pending.map(market => market.toUpperCase()).join('、') : '无'}</strong>
+              </div>)}
           </section>
           <section className={styles.panel}>
             <h3>接口耗时 · 当前进程最近 256 次请求</h3>

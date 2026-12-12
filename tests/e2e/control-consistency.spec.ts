@@ -27,6 +27,7 @@ test('company selections keep contrast after touch, hover, keyboard and page cha
   await expectSelected(selected);
   await selected.hover();
   await expectSelected(selected);
+  if (isMobile) await page.getByRole('button', { name: /展开全部/ }).click();
   const company = page.getByRole('group', { name: '美国公司' }).getByRole('button', { name: '苹果', exact: true });
   if (isMobile) await company.tap();
   else await company.click();

@@ -14,13 +14,11 @@ import type {
   CompanyFundamentals,
   CompanyRegion,
 } from '../types';
-import CompanyReportCalendar from './CompanyReportCalendar';
 import styles from './CompaniesPage.module.css';
-import PageHeading from './PageHeading';
+import CompactChoices from './CompactChoices';
 
 type MetricKey = 'revenue' | 'operatingProfit' | 'margin' | 'researchAndDevelopment' | 'employees' | 'marketCap';
 type TrendMode = 'value' | 'yoy';
-type CompanyPageMode = 'trend' | 'calendar';
 
 interface ChangeValue {
   value: number | null;
@@ -78,7 +76,6 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 const FREQUENCY_KEYS = FREQUENCIES.map((item) => item.key);
 const METRIC_KEYS = METRICS.map((item) => item.key);
 const TREND_MODE_KEYS: TrendMode[] = ['value', 'yoy'];
-const COMPANY_PAGE_MODE_KEYS: CompanyPageMode[] = ['trend', 'calendar'];
 const COMPANY_NAME_COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const DEFAULT_DISCLOSURE_LIMIT = 12;
 
@@ -513,9 +510,6 @@ export default function CompaniesPage() {
   const [trendMode, setTrendMode] = useState<TrendMode>(() => (
     choiceFromSearch(window.location.search, 'trend', TREND_MODE_KEYS, 'value')
   ));
-  const [pageMode, setPageMode] = useState<CompanyPageMode>(() => (
-    choiceFromSearch(window.location.search, 'panel', COMPANY_PAGE_MODE_KEYS, 'trend')
-  ));
   const [selectedId, setSelectedId] = useState(
     () => new URLSearchParams(window.location.search).get('company') ?? defaultCompany.id,
   );
@@ -631,36 +625,12 @@ export default function CompaniesPage() {
       period: effectiveFrequency === 'quarterly' ? null : effectiveFrequency,
       metric: effectiveMetric !== 'revenue' ? effectiveMetric : null,
       trend: trendMode === 'value' ? null : trendMode,
-      panel: pageMode === 'calendar' ? 'calendar' : null,
     });
-  }, [companyQuery, defaultCompany.id, effectiveFrequency, effectiveMetric, pageMode, selectedCompany.id,
+  }, [companyQuery, defaultCompany.id, effectiveFrequency, effectiveMetric, selectedCompany.id,
     selectedCompany.region, selectedIndustry, selectedRegion, trendMode]);
 
   return (
-    <main className={styles.page}>
-      <PageHeading title={pageMode === 'trend' ? '公司经营趋势' : '财报日历'}
-        description={pageMode === 'trend'
-            ? '聚焦营业收入、利润、研发投入与员工人数的长期变化'
-            : '集中查看已披露报告与官方确认的财报日期'}>
-        <nav className={styles.viewNav} aria-label="公司页面视图">
-          <button
-            type="button"
-            aria-pressed={pageMode === 'trend'}
-            onClick={() => setPageMode('trend')}
-          >
-            经营趋势
-          </button>
-          <button
-            type="button"
-            aria-pressed={pageMode === 'calendar'}
-            onClick={() => setPageMode('calendar')}
-          >
-            财报日历
-          </button>
-        </nav>
-      </PageHeading>
-
-      {pageMode === 'calendar' ? <CompanyReportCalendar /> : <>
+    <>
         <section className={styles.trendLayout}>
         <section className={styles.companyPicker} aria-label="公司选择">
           <div className={styles.pickerToolbar}>
@@ -716,11 +686,9 @@ export default function CompaniesPage() {
             </div>
           </div>
           {filteredCompanies.length > 0 ? (
-            <div
-              className={styles.companyOptions}
-              role="group"
-              aria-label={companyListLabel}
-            >
+            <CompactChoices key={`${selectedRegion}:${selectedIndustry}`}
+              className={styles.companyOptions} label={companyListLabel}
+              count={filteredCompanies.length} compact={!companyQuery.trim() && selectedIndustry === 'all'}>
               {filteredCompanies.map((company, index) => {
                 const active = selectedCompany.id === company.id;
                 return (
@@ -738,7 +706,7 @@ export default function CompaniesPage() {
                   </button>
                 );
               })}
-            </div>
+            </CompactChoices>
           ) : (
             <div className={styles.pickerEmpty} role="status">
               <p>未找到匹配公司</p>
@@ -1011,7 +979,6 @@ export default function CompaniesPage() {
           <strong>口径说明</strong>
           {companyFundamentalsDataset.methodology.map((item) => <span key={item}>{item}</span>)}
         </footer>
-      </>}
-    </main>
+    </>
   );
 }

@@ -40,6 +40,31 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('mobile upward scroll reveals only the menu above the compact fund sorting row', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Mobile toolbar');
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto('/funds');
+  const menu = page.getByRole('navigation', { name: '页面切换' });
+  const sort = page.getByLabel('基金排序方式');
+  const filters = page.getByRole('group', { name: '基金类型筛选' });
+  await expect(page.locator('[id^="fund-"]')).toHaveCount(16);
+  const sortTop = () => sort.evaluate(e => Math.round(e.getBoundingClientRect().top));
+  await expect(menu.getByRole('link', { name: '基金', exact: true })).toHaveCSS('height', '44px');
+  await page.evaluate(() => scrollTo(0, 600));
+  await expect.poll(sortTop).toBe(5);
+  await expect(filters).not.toBeInViewport();
+  await expect(menu).not.toBeInViewport();
+  await page.evaluate(() => scrollTo(0, 588));
+  await expect(menu).not.toBeInViewport();
+  await page.evaluate(() => scrollTo(0, 530));
+  await expect.poll(sortTop).toBe(53);
+  await expect(menu).toBeInViewport();
+  await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+  await menu.getByRole('link', { name: '公司', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  await expect(page.getByRole('img', { name: 'Adobe营业收入趋势' })).toBeInViewport();
+});
+
 test('fund strategies are filterable and official-only details do not fetch holdings', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fund_valuation:collapsed_fund_section', '1'));
   const requests: string[] = [];

@@ -785,6 +785,9 @@ class ServerDataRefreshTests(unittest.TestCase):
               patch.object(server, "universe_fund_benchmark", return_value=None)):
             def project(when=now):
                 return server.build_fund_estimates(["017436"], current=when, dashboard_payload=dashboard)["017436"]
+            settled = project(datetime.fromisoformat("2026-12-05T12:00:00+08:00"))
+            self.assertEqual(settled["pending"]["targetDate"], "2026-12-04")
+            self.assertEqual(settled["preview"], {**settled["pending"], "kind": "preview"})
             fresh = project()
             pending, preview = fresh["pending"], fresh["preview"]
             self.assertEqual((pending["phase"], pending["targetDate"], preview["phase"], preview["targetDate"]),
@@ -3296,6 +3299,17 @@ class ServerDataRefreshTests(unittest.TestCase):
         self.assertEqual(summary["latest"]["returnPercent"], 10.0)
         self.assertEqual(summary["ranges"]["ytd"]["returnPercent"], 10.0)
         self.assertEqual(scheduled, [])
+
+    def test_bitcoin_ytd_includes_january_first(self):
+        with sqlite3.connect(server.DB_PATH) as conn:
+            conn.executemany("INSERT INTO market_history VALUES (?, ?, ?, ?, ?)", [
+                ("coinmetrics-crypto", "BTC", day, value, 1)
+                for day, value in [('2025-12-31', 100), ('2026-01-01', 110), ('2026-01-02', 121)]
+            ])
+        publish_return_summaries()
+        summary = server.app.test_client().get("/api/marketreturns?items=coinmetrics-crypto:BTC").get_json()["coinmetrics-crypto:BTC"]
+        self.assertEqual(summary["startDate"], "2025-12-31")
+        self.assertEqual(summary["returnPercent"], 21)
 
     def test_market_returns_does_not_refresh_missing_rows_on_request(self) -> None:
         scheduled: list[tuple[str, str]] = []
