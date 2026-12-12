@@ -7,10 +7,22 @@ from pathlib import Path
 
 from backend.storage import migrate_database
 from backend.estimation import eligible_daily_sample
-from backend.valuation_quality import valuation_quality_report
+from backend.valuation_quality import equity_comparison_error, valuation_quality_report
 
 
 class ValuationQualityTests(unittest.TestCase):
+    def test_receipt_scenario_never_borrows_newer_disclosures_or_scales_multi_day_returns(self):
+        row = dict(estimate_kind='pending', estimate_model='holdingsBenchmark', comparison_date='2026-12-09',
+                   base_nav_date='2026-12-09', residual_weight=.36, coverage=.64, residual_contribution=.36,
+                   raw_change=1.36, actual_change=1.)
+        details = dict(disclosedWeight=.64, disclosedEquityWeight=.7646)
+        self.assertAlmostEqual(equity_comparison_error(row, details), .1246)
+        for fields in ({}, {'disclosedEquityWeight': .60}, {'disclosedEquityWeight': 1.1}):
+            self.assertIsNone(equity_comparison_error(row, dict(disclosedWeight=.64, **fields)))
+        for fields in (dict(estimate_kind='preview'), dict(base_nav_date='2026-12-08'),
+                       dict(estimate_model='coverageNormalizedFallback'), dict(residual_weight=0)):
+            self.assertIsNone(equity_comparison_error({**row, **fields}, details))
+
     def test_same_period_samples_are_deduplicated_and_bias_is_signed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'test.db'
@@ -31,6 +43,10 @@ class ValuationQualityTests(unittest.TestCase):
             self.assertEqual(report['excludedCount'], 1)
             group = report['groups'][0]
             self.assertEqual(group['maePp'], 1.5)
+            self.assertEqual(group['rawMaePp'], 1)
+            self.assertEqual(group['rawP95AbsoluteErrorPp'], 1)
+            self.assertEqual(group['adjustedSampleCount'], 2)
+            self.assertIsNone(group['equityComparison'])
             self.assertEqual(group['biasPp'], -0.5)
             self.assertEqual(group['p95AbsoluteErrorPp'], 2)
             self.assertEqual(group['maxAbsoluteErrorPp'], 2)

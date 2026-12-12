@@ -42,6 +42,8 @@ npm run backend:backfill -- --skip-fx
 
 普通行情读取也不联系上游或写日历、汇率历史。日经和台湾指数的来源替换在采集时完成；回退行情保留原采集时间。交易日历在启动及跨年时写入。每年第四季度按交易所公告复核下一年；仅确认部分日期的市场仍列为待核验，不能把工作日推断当作全年官方日历。
 
+2027 年 A 股按[国务院放假通知](https://www.gov.cn/zhengce/content/202611/content_7085101.htm)设置暂定休市日，周末补班不开市，待[上交所年度公告](https://www.sse.com.cn/disclosure/dealinstruc/closed/)核对。韩国按[韩国交易所规则](https://regulation.krx.co.kr/contents/RGL/03/03010100/RGL03010100T1.jsp)和[韩国央行假日表](https://www.bok.or.kr/eng/main/contents.do?menuNo=400373)补充公众假日、替代假日及年末休市。两地仍标为 `partial`，不预设尚未核实的临时休市或特殊开盘时间。正式公告发布后核对 `config/holidays.json` 中的日期、特殊时段和来源，再解除待核验状态。
+
 长期走势另存完整月份的月末收盘，不替代现有日线，当月不纳入。首次可串行补齐台湾历史月份，并核验更早的FRED/Yahoo档案，随后由 worker 小批维护；无需新增服务：
 
 ```bash

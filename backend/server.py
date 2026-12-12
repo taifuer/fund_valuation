@@ -47,7 +47,7 @@ from .config import (
     quote_supported_symbol as universe_quote_supported_symbol,
 )
 from .estimation import compounded_return, eligible_daily_sample, estimate_aligned_returns, select_calibration
-from .fund_disclosures import disclosure_history, disclosure_allocations
+from .fund_disclosures import depositary_receipt_weights, disclosure_history, disclosure_allocations
 from .holding_identity import classify_holding_symbol
 from .holding_prices import history_basis, holding_price_return
 from .performance import (
@@ -379,14 +379,17 @@ def ensure_market_calendar_seeded(year: int | None = None) -> None:
                     status = "half_day"
                 else:
                     status = "open"
+                source = str(calendar["source"])
+                if not entry or entry.get("coverage") == "partial":
+                    source = (entry.get("holidaySource", source) if status == "holiday"
+                              else "weekday fallback; holiday calendar unverified")
                 rows.append((
                     market,
                     day,
                     status,
                     json.dumps(sessions, ensure_ascii=False),
                     str(calendar["timezone"]),
-                    str(calendar["source"]) if entry and (entry.get("coverage") != "partial" or day in holidays)
-                    else 'weekday fallback; holiday calendar unverified',
+                    source,
                     fetched_at,
                 ))
                 current += timedelta(days=1)
@@ -2435,6 +2438,12 @@ def store_fund_holdings(code: str, holdings: list[dict[str, Any]]) -> bool:
     return True
 
 
+def uses_disclosed_equity(code: str) -> bool:
+    # Composite benchmarks already include non-equity assets in their own weights.
+    return (universe_fund_estimate_enabled(code) and code not in CONFIGURED_FUND_PORTFOLIO_CODES
+            and code not in FUND_HOLDINGS_TARGET_ETFS and not (universe_fund_benchmark(code) or {}).get("components"))
+
+
 def refresh_fund_disclosure_metadata(code: str) -> None:
     status, _, body = fetch_upstream(
         f"https://fund.eastmoney.com/pingzhongdata/{code}.js",
@@ -2446,24 +2455,50 @@ def refresh_fund_disclosure_metadata(code: str) -> None:
         raise ValueError(f"fund disclosure HTTP {status}")
     text = decode_body(body)
     store_fund_history(code, disclosure_history(text))
+    stocks = disclosure_allocations(text)
+    receipts = {}
+    if stocks and uses_disclosed_equity(code):
+        try:
+            status, _, body = fetch_upstream(
+                f"https://fundf10.eastmoney.com/zcpz_{code}.html",
+                referer=f"https://fund.eastmoney.com/{code}.html",
+                content_type="text/html; charset=utf-8", cache_key=f"fund-allocation:{code}",
+                kind="fundhistory", ttl_seconds=24 * 60 * 60,
+            )
+            if status == 200:
+                receipts = depositary_receipt_weights(decode_body(body), code, stocks)
+        except (OSError, http.client.HTTPException, requests.RequestException):
+            # fetch_upstream records the outage. Keep a verified match for an unchanged base.
+            pass
     with get_conn() as conn:
         conn.executemany("""
-            INSERT INTO fund_disclosure_metadata(code, report_date, equity_weight, checked_at)
-            VALUES (?, ?, ?, ?) ON CONFLICT(code, report_date) DO UPDATE SET
+            INSERT INTO fund_disclosure_metadata(code, report_date, equity_weight, depositary_receipt_weight, checked_at)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT(code, report_date) DO UPDATE SET
+              depositary_receipt_weight=CASE
+                WHEN excluded.depositary_receipt_weight IS NOT NULL THEN excluded.depositary_receipt_weight
+                WHEN fund_disclosure_metadata.equity_weight=excluded.equity_weight
+                  THEN fund_disclosure_metadata.depositary_receipt_weight END,
               equity_weight=excluded.equity_weight, checked_at=excluded.checked_at
-        """, [(code, day, weight, now_ms()) for day, weight in disclosure_allocations(text)])
+        """, [(code, day, weight, receipts.get(day), now_ms()) for day, weight in stocks])
 
 
 def fund_holding_disclosure(code: str, holdings: list[dict[str, Any]]) -> dict[str, Any]:
     report_date = str(holdings[0].get("reportDate") or "") if holdings else ""
     with get_conn() as conn:
-        row = conn.execute("SELECT equity_weight, source_url, revision, checked_at FROM fund_disclosure_metadata WHERE code=? AND report_date=?", (code, report_date)).fetchone()
-    weight = sum(float(item.get("weight") or 0) for item in holdings)
+        row = conn.execute("""
+            SELECT equity_weight, source_url, revision, checked_at, depositary_receipt_weight
+            FROM fund_disclosure_metadata WHERE code=? AND report_date=?
+        """, (code, report_date)).fetchone()
+    weight = round(sum(float(item.get("weight") or 0) for item in holdings), 8)
     equity = row[0] if row else None
+    receipts = row[4] if row else None
+    # Keep the model's stock-only limit separate from the observed equity total.
+    combined = round(equity + receipts, 8) if equity is not None and receipts is not None else None
     # A different portfolio date/denominator must not silently suppress exposure.
-    applied = equity is not None and equity >= weight and code not in CONFIGURED_FUND_PORTFOLIO_CODES and code not in FUND_HOLDINGS_TARGET_ETFS
+    applied = equity is not None and weight <= round(equity, 8) <= 1 and uses_disclosed_equity(code)
     return {"reportDate": report_date, "count": len(holdings), "weight": weight,
-            "equityWeight": equity, "allocationApplied": applied,
+            "equityWeight": equity, "depositaryReceiptWeight": receipts, "disclosedEquityWeight": combined,
+            "allocationApplied": applied,
             "sourceUrl": row[1] if row else "", "revision": row[2] if row else "",
             "checkedAt": row[3] if row else None,
             "kind": "configured" if code in CONFIGURED_FUND_PORTFOLIO_CODES else "proxy" if code in FUND_HOLDINGS_TARGET_ETFS else "expanded" if len(holdings) > 10 else "topHoldings"}
@@ -3044,6 +3079,8 @@ def store_fund_estimate_snapshots(payload: dict[str, Any]) -> int:
     for code, result in payload.items():
         if not isinstance(result, dict):
             continue
+        disclosure = result.get("holdingDisclosure") or {}
+        combined = disclosure.get("disclosedEquityWeight")
         for kind in ("pending", "preview"):
             projection = result.get(kind)
             if not isinstance(projection, dict):
@@ -3076,7 +3113,8 @@ def store_fund_estimate_snapshots(payload: dict[str, Any]) -> int:
                 int(projection.get("pricedHoldingCount") or 0),
                 str(projection.get("inputSignature") or ""),
                 json.dumps({
-                    "disclosedWeight": (result.get("holdingDisclosure") or {}).get("weight"),
+                    "disclosedWeight": disclosure.get("weight"),
+                    **({"disclosedEquityWeight": combined} if combined is not None else {}),
                     "benchmarkChangePercent": float(projection.get("benchmarkChangePercent") or 0),
                     "benchmarkFxChangePercent": float(projection.get("benchmarkFxChangePercent") or 0),
                     "benchmarkLabel": str(projection.get("benchmarkLabel") or ""),
@@ -3452,7 +3490,7 @@ def build_fund_estimates(
             if not supported:
                 continue
             benchmark = universe_fund_benchmark(code)
-            equity_weight = float(disclosure["equityWeight"]) if disclosure["allocationApplied"] and not (benchmark and benchmark.get("components")) else 1.0
+            equity_weight = float(disclosure["equityWeight"]) if disclosure["allocationApplied"] else 1.0
             required_markets = {
                 market
                 for holding in supported

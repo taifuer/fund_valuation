@@ -18,10 +18,11 @@ describe('formatHoldingPeriod', () => {
     expect(formatHoldingPeriod([
       holding('2026-03-31'),
       holding('2026-06-30'),
-    ])).toBe('持仓数据：2026年第二季度（截至2026年6月30日）');
+    ])).toBe('2026年第二季度（截至6月30日）');
   });
 
   it('identifies built-in fallback holdings without a report date', () => {
-    expect(formatHoldingPeriod([holding()])).toBe('持仓数据：参考配置（暂无有效季度披露日期）');
+    expect(formatHoldingPeriod([holding()])).toBe('暂无季度披露日期');
+    expect(formatHoldingPeriod([holding('2026-13-40')])).toBe('暂无季度披露日期');
   });
 });

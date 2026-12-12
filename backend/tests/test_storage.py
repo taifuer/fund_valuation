@@ -28,6 +28,22 @@ from backend.storage import (
 
 
 class StorageMigrationTests(unittest.TestCase):
+    def test_schema_nineteen_preserves_original_stock_weight_and_revision(self):
+        from backend import storage
+        with tempfile.TemporaryDirectory(prefix='fund-schema-test-') as directory:
+            path = Path(directory) / 'legacy.db'
+            with patch.object(storage, 'SCHEMA_VERSION', 18):
+                migrate_database(path)
+            with sqlite3.connect(path) as conn:
+                conn.execute("""INSERT INTO fund_disclosure_metadata
+                    (code,report_date,equity_weight,revision,checked_at)
+                    VALUES('539002','2026-09-30',0.5976,'r1',123)""")
+            for _ in range(2):
+                self.assertEqual(migrate_database(path), SCHEMA_VERSION)
+            with sqlite3.connect(path) as conn:
+                self.assertEqual(conn.execute("""SELECT equity_weight,depositary_receipt_weight,revision
+                    FROM fund_disclosure_metadata""").fetchone(), (.5976, None, 'r1'))
+
     def test_simultaneous_database_startup_and_connection_lifetime(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier

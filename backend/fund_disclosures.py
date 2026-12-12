@@ -61,3 +61,26 @@ def disclosure_allocations(text: str) -> list[tuple[str, float]]:
                 result.append((day, value / 100))
         return result
     return []
+
+
+def depositary_receipt_weights(text: str, code: str, stocks: list[tuple[str, float]]) -> dict[str, float]:
+    """Match the separate CTPZ series only where both pages agree on stock % of NAV."""
+    if not re.search(rf"<title\b[^>]*>[^<]*[（(]{re.escape(code)}[)）]", text, re.I):
+        return {}
+    data = assignment(text, "chartData")
+    if not isinstance(data, dict) or data.get("IsShowCTPZ") is not True:
+        return {}
+    days, gp, receipts = (data.get(key) for key in ("Dates", "GP", "CTPZ"))
+    if not all(isinstance(items, list) for items in (days, gp, receipts)) or not len(days) == len(gp) == len(receipts):
+        return {}
+    if not all(isinstance(day, str) for day in days) or len(set(days)) != len(days):
+        return {}
+    expected = dict(stocks)
+    result = {}
+    for day, stock_raw, receipt_raw in zip(days, gp, receipts):
+        stock, receipt = finite_number(stock_raw), finite_number(receipt_raw)
+        if day not in expected or stock is None or receipt is None or not 0 <= receipt <= 100 - stock + 1e-8:
+            continue
+        if abs(expected[day] * 100 - stock) < 1e-8:
+            result[day] = receipt / 100
+    return result

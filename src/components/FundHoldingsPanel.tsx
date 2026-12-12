@@ -45,9 +45,8 @@ export default function FundHoldingsPanel({ fund, projection, marketStates }: Pr
   if (!frame || frame.group !== group) return <div className={styles.tabLoading} role="status">{message || '持仓数据加载中...'}</div>;
   const {result, selected, holdings} = frame;
   const quotes = Object.values(result?.holdingQuotes ?? {});
-  const disclosure = result?.holdingDisclosure;
   return <><HoldingsTable
-    holdings={holdings} quotes={quotes} marketStates={frame.states}
+    holdings={holdings} quotes={quotes} marketStates={frame.states} disclosure={result?.holdingDisclosure}
     computedChange={selected?.holdingContributionPercent ?? 0}
     normalizedChange={selected?.changePercent ?? 0}
     quoteCoverage={selected?.coverage ?? 0}
@@ -55,12 +54,6 @@ export default function FundHoldingsPanel({ fund, projection, marketStates }: Pr
     missingQuoteCount={selected?.missingQuoteCount ?? 0} staleQuoteCount={0} missingFxCount={0}
     currencyChanges={{}} projection={selected} estimateEnabled={fund.estimateMode !== 'official'} projectionRequired
   />
-    {frame.version !== version && <p className={styles.disclosureNote} role="status">{message || '持仓同步中'} · 暂显示上次快照</p>}
-    {disclosure && <p className={styles.disclosureNote}>
-      {disclosure.reportDate} · {disclosure.kind === 'configured' ? '配置组合' : disclosure.kind === 'proxy' ? '目标ETF披露持仓' : disclosure.kind === 'expanded' ? '扩展披露持仓' : '前十大披露持仓'} {disclosure.count} 项 · 权重 {(disclosure.weight * 100).toFixed(2)}%
-      {disclosure.allocationApplied ? ` · 股票仓位 ${(disclosure.equityWeight! * 100).toFixed(2)}%` : ''}
-      {disclosure.equityWeight !== null && disclosure.equityWeight < disclosure.weight ? ' · 资产配置与持仓权重口径不一致，未应用现金仓位修正' : ''}
-      {disclosure.sourceUrl && <> · <a href={disclosure.sourceUrl} target="_blank" rel="noreferrer">披露来源</a></>}
-    </p>}
+    {frame.version !== version && <p className={styles.syncNote} role="status">{message || '持仓同步中'} · 暂显示上次快照</p>}
   </>;
 }

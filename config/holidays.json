@@ -5,13 +5,24 @@
       "cn": {
         "coverage": "partial",
         "sourceUrl": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
-        "holidays": ["2027-01-01"],
+        "holidaySource": "State Council holiday schedule; exchange calendar unverified",
+        "holidays": [
+          "2027-01-01", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
+          "2027-04-05", "2027-05-03", "2027-05-04", "2027-05-05", "2027-06-09", "2027-09-15",
+          "2027-10-01", "2027-10-04", "2027-10-05", "2027-10-06", "2027-10-07"
+        ],
         "halfDays": {}
       },
       "kr": {
         "coverage": "partial",
-        "sourceUrl": "https://kind.krx.co.kr/external/dst/notice/11637/%5B%ED%95%9C%EA%B5%AD%EA%B1%B0%EB%9E%98%EC%86%8C%5D%202026%EB%85%84%20%EC%98%AC%EB%B9%BC%EB%AF%B8%EA%B3%B5%EC%8B%9C%20%EC%95%88%EB%82%B4.pdf",
-        "holidays": ["2027-01-01"],
+        "sourceUrl": "https://regulation.krx.co.kr/contents/RGL/03/03010100/RGL03010100T1.jsp",
+        "holidaySourceUrl": "https://www.bok.or.kr/eng/main/contents.do?menuNo=400373",
+        "holidaySource": "KRX closure rules and Bank of Korea holiday schedule",
+        "holidays": [
+          "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13",
+          "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16",
+          "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31"
+        ],
         "halfDays": {}
       },
       "hk": {

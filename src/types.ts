@@ -180,6 +180,8 @@ export interface FundEstimateResult {
     count: number;
     weight: number;
     equityWeight: number | null;
+    depositaryReceiptWeight?: number | null;
+    disclosedEquityWeight?: number | null;
     allocationApplied: boolean;
     sourceUrl: string;
     revision: string;

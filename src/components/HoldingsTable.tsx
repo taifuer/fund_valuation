@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { INDICES } from '../constants';
 import { formatReturn as signedPercent, returnTone } from '../historyMetrics';
-import type { FundEstimateProjection, Holding, MarketStateData, QuoteData } from '../types';
+import type { FundEstimateProjection, FundEstimateResult, Holding, MarketStateData, QuoteData } from '../types';
 import {
   displayStateLabel,
   formatQuoteTime,
@@ -16,6 +17,7 @@ import styles from './HoldingsTable.module.css';
 
 interface Props {
   holdings: Holding[];
+  disclosure?: FundEstimateResult['holdingDisclosure'];
   quotes: QuoteData[];
   computedChange: number;
   normalizedChange: number;
@@ -43,23 +45,32 @@ function shortDate(value: string): string {
   return match ? `${match[1]}/${match[2]}` : value;
 }
 
+function formatWeight(weight: number) {
+  return `${(weight * 100).toFixed(2)}%`;
+}
 
-export function formatHoldingPeriod(holdings: Holding[]): string {
-  const reportDates = holdings
-    .map((holding) => holding.reportDate ?? '')
-    .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
-    .sort();
-  const reportDate = reportDates[reportDates.length - 1];
-  if (!reportDate) return '持仓数据：参考配置（暂无有效季度披露日期）';
+function disclosureLabel({ kind, count }: NonNullable<Props['disclosure']>) {
+  if (kind === 'configured') return `配置组合 ${count} 项`;
+  if (kind === 'proxy') return `目标 ETF 持仓 ${count} 项`;
+  if (kind === 'topHoldings' && count === 10) return '前十大持仓';
+  return `披露持仓 ${count} 项`;
+}
+
+export function formatHoldingPeriod(holdings: Holding[], disclosureDate?: string): string {
+  const valid = (value?: string): value is string => !!value && /^\d{4}-(03-31|06-30|09-30|12-31)$/.test(value);
+  const reportDate = valid(disclosureDate) ? disclosureDate
+    : holdings.map(item => item.reportDate).filter(valid).sort().pop();
+  if (!reportDate) return '暂无季度披露日期';
 
   const [year, month, day] = reportDate.split('-').map(Number);
   const quarter = Math.ceil(month / 3);
   const quarterLabel = ['', '一', '二', '三', '四'][quarter];
-  return `持仓数据：${year}年第${quarterLabel}季度（截至${year}年${month}月${day}日）`;
+  return `${year}年第${quarterLabel}季度（截至${month}月${day}日）`;
 }
 
 export default function HoldingsTable({
   holdings,
+  disclosure,
   quotes,
   computedChange,
   normalizedChange,
@@ -85,14 +96,22 @@ export default function HoldingsTable({
   const now = Date.now();
   useQuoteExpiry(deadlines.reduce<number | undefined>((next, t) =>
     t && t > now && (!next || t < next) ? t : next, undefined));
-  const coveragePct = projection
-    ? projection.coverage * 100
-    : totalConfiguredWeight > 0 ? (quoteCoverage / totalConfiguredWeight) * 100 : 0;
   const estimateChange = projection?.changePercent ?? normalizedChange;
-  const holdingContribution = projection?.holdingContributionPercent ?? computedChange;
-  const residualContribution = projection?.residualContributionPercent ?? 0;
+  const holdingContribution = projection ? projection.holdingContributionPercent : computedChange;
   const calibrationContribution = projection?.calibrationContributionPercent ?? 0;
-  const holdingPeriod = formatHoldingPeriod(holdings);
+  const holdingPeriod = formatHoldingPeriod(holdings, disclosure?.reportDate);
+  const disclosedWeight = disclosure?.weight ?? totalConfiguredWeight;
+  const pricedWeight = projection?.coverage ?? quoteCoverage;
+  const showPricedWeight = estimateEnabled && (!projectionRequired || projection != null)
+    && formatWeight(pricedWeight) !== formatWeight(disclosedWeight);
+  const combinedWeight = disclosure?.depositaryReceiptWeight ? disclosure.disclosedEquityWeight : null;
+  const allocationMismatch = disclosure && disclosure.kind !== 'configured' && disclosure.kind !== 'proxy'
+    && disclosure.equityWeight != null && (combinedWeight ?? disclosure.equityWeight) < disclosure.weight;
+  const usesBenchmark = projection && projection.model !== 'coverageNormalizedFallback'
+    && projection.residualWeight > 0 && projection.residualContributionPercent != null;
+  const benchmark = usesBenchmark && (INDICES.find(item =>
+    item.history?.source === projection.benchmarkSource && item.history.symbol === projection.benchmarkSymbol
+  )?.name || projection.benchmarkLabel || projection.benchmarkSymbol);
   const unsupportedQuoteCount = holdings.filter((holding) => (
     !isHoldingQuoteSupported(holding.sinaSymbol, holding.quoteSupported)
   )).length;
@@ -162,7 +181,7 @@ export default function HoldingsTable({
                     <span className={styles.stockName}>{h.name}</span>
                   </div>
                 </td>
-                <td className={styles.right}>{(h.weight * 100).toFixed(h.weight < 0.01 ? 2 : 1)}%</td>
+                <td className={styles.right}>{formatWeight(h.weight)}</td>
                 <td className={`${styles.right} ${returnTone(priceChange, styles.up, styles.down)}`}>
                   {priceChange == null ? '-' : signedPercent(priceChange)}
                 </td>
@@ -197,29 +216,46 @@ export default function HoldingsTable({
           {showAll ? '收起' : `显示全部 ${holdings.length} 项`}
         </button>
       </div>}
-      {estimateEnabled && projectionRequired && !projection ? (
-        <div className={styles.footer}>估算输入不足或无法对齐，暂不生成估值。</div>
-      ) : estimateEnabled ? (
-        <div className={styles.footer}>
-          <span className={styles.footerLabel}>估算涨跌</span>
-          <span className={`${styles.footerStrong} ${returnTone(estimateChange, styles.up, styles.down)}`}>
-            {signedPercent(estimateChange)}
-          </span>
-          <span style={{ fontSize: 11, color: 'var(--ink-faint)' }}>
-            （覆盖 {coveragePct.toFixed(0)}%；持仓 {signedPercent(holdingContribution)}
-            {projection?.model !== 'coverageNormalizedFallback' && (
-              `；未披露仓位 ${signedPercent(residualContribution)}${projection?.model === 'holdingsCompositeBenchmark' ? '（复合代理）' : ''}`
-            )}
-            {Math.abs(calibrationContribution) >= 0.005 && `；校准 ${signedPercent(calibrationContribution)}`}
-            ；外币已折算）
-          </span>
-        </div>
-      ) : (
-        <div className={styles.footer}>该基金仅展示官方净值，持仓行情不用于实时估算。</div>
-      )}
+      <div className={styles.summary}>
+        {!estimateEnabled ? '该基金仅展示官方净值，持仓行情不用于实时估算。'
+          : projectionRequired && !projection ? '估算输入不足或无法对齐，暂不生成估值。'
+          : <>
+            <dl className={styles.breakdown} aria-label="估算分解（含汇率）">
+              <div>
+                <dt>估算涨跌</dt>
+                <dd className={returnTone(estimateChange, styles.up, styles.down)}>{signedPercent(estimateChange)}</dd>
+              </div>
+              {holdingContribution != null && <div><dt>持仓贡献</dt><dd>{signedPercent(holdingContribution)}</dd></div>}
+              {usesBenchmark && <div><dt>基准贡献</dt><dd>{signedPercent(projection.residualContributionPercent)}</dd></div>}
+              {Math.abs(calibrationContribution) >= 0.005 && <div><dt>模型校准</dt><dd>{signedPercent(calibrationContribution)}</dd></div>}
+            </dl>
+            {benchmark && <span className={styles.benchmark}>
+              {formatWeight(projection.residualWeight)} 仓位参考{benchmark}
+            </span>}
+          </>}
+      </div>
       <div className={styles.notes}>
-        <div>{holdingPeriod}</div>
-        <div>行情时间为北京时间，价格与时间取自同一估算输入。</div>
+        <div className={styles.disclosure} role="group" aria-label="持仓披露">
+          <span className={styles.period}>{holdingPeriod}</span>
+          <div className={styles.facts}>
+            {disclosure && <span>{disclosureLabel(disclosure)} <b>{formatWeight(disclosure.weight)}</b></span>}
+            {combinedWeight != null ? (
+              <span>权益合计 <b>{formatWeight(combinedWeight)}</b></span>
+            ) : disclosure?.allocationApplied && disclosure.equityWeight != null && (
+              <span>股票仓位 <b>{formatWeight(disclosure.equityWeight)}</b></span>
+            )}
+            {showPricedWeight && <span>直接计价 <b>{formatWeight(pricedWeight)}</b></span>}
+          </div>
+          {disclosure?.sourceUrl && <a href={disclosure.sourceUrl} target="_blank" rel="noreferrer">披露来源</a>}
+        </div>
+        {combinedWeight != null && disclosure?.equityWeight != null && disclosure.depositaryReceiptWeight != null && (
+          <div>股票 {formatWeight(disclosure.equityWeight)}，存托凭证 {formatWeight(disclosure.depositaryReceiptWeight)}。
+            {usesBenchmark && !allocationMismatch && (disclosure.allocationApplied
+              ? '基准权重按股票仓位扣除已计价持仓计算。' : '基准覆盖全部未直接计价的仓位。')}</div>
+        )}
+        {allocationMismatch && disclosure.equityWeight != null && (
+          <div>{combinedWeight != null ? '权益合计' : '股票仓位'} {formatWeight(combinedWeight ?? disclosure.equityWeight)} 低于持仓合计，估算未采用。</div>
+        )}
         {projection?.quality?.oldestPriceTime && projection.quality.status === 'limited' && (
           <div>部分输入受限，最早持仓行情：{projection.quality.oldestPriceTime}。</div>
         )}

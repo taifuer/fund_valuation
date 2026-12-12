@@ -22,6 +22,24 @@ class BenchmarkReviewTests(unittest.TestCase):
         self.assertIsNone(candidate_errors({**sample, 'residual_contribution': 1}, prices))
         del prices['.INX', '2026-01-05']
         self.assertIsNone(candidate_errors(sample, prices))
+        self.assertIsNone(candidate_errors(sample, prices, sector=True))
+        prices['SOX', '2026-01-02'] = 100
+        prices['SOX', '2026-01-05'] = 98
+        blended = candidate_errors(sample, prices, sector=True)
+        self.assertEqual(set(blended), {'current', 'halfSOX'})
+        self.assertAlmostEqual(blended['halfSOX'], 0)
+        self.assertIsNone(candidate_errors({**sample, 'residual_contribution': 1}, prices, sector=True))
+        self.assertIsNone(candidate_errors({**sample, 'benchmark_symbol': 'EEM'}, prices, sector=True))
+        prices['SOX', '2026-01-02'] = -10
+        self.assertIsNone(candidate_errors(sample, prices, sector=True))
+
+    def test_sector_holdout_is_reported_even_when_not_selected(self):
+        rows = [((date(2026, 1, 1) + timedelta(days=i)).isoformat(), 'q1',
+                 {'current': 1, 'halfSOX': 2 if i < 17 else 0}) for i in range(36)]
+        result = evaluate(rows)
+        self.assertEqual(result['selected'], 'current')
+        self.assertEqual(result['candidate'], result['original'])
+        self.assertEqual(result['halfSOX'], {'maePp': 0, 'p90Pp': 0})
 
     def test_does_not_pick_a_benchmark_using_the_holdout_or_embargo(self):
         rows = [((date(2026, 1, 1) + timedelta(days=i)).isoformat(), 'q1' if i < 10 else 'q2',

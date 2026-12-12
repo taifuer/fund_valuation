@@ -29,6 +29,8 @@ test.beforeEach(async ({ page }) => {
     };
     const estimate = { code: '017436', modelVersion: 'date_aligned_benchmark_v3', officialNavDate: official.navDate,
       officialNav: 1, officialChange: 0.5, holdingReportDate: '2026-06-30', preview,
+      holdingDisclosure: { reportDate: '2026-06-30', kind: 'topHoldings', count: 10, weight: 0.6733,
+        equityWeight: 0.9292, allocationApplied: true, sourceUrl: 'https://fundf10.eastmoney.com/ccmx_017436.html' },
       pending: { ...projected, kind: 'pending', targetDate: '2026-10-09', phase: 'CLOSED', complete: true },
       holdings: [{ symbol: 'AAPL', name: 'Apple', sinaSymbol: 'gb_aapl', currency: 'USD', weight: 0.5, reportDate: '2026-06-30' }],
       holdingQuotes: {}, holdingMarketStates: {},
@@ -79,6 +81,17 @@ test('fund links retain estimate mode, ordering and detail tab with keyboard rea
   await expect(page).toHaveURL(/tab=holdings/);
   await expect(card.getByText('10/10 04:00', { exact: true })).toBeVisible();
   await expect(card.getByText(/最早参考日期：2026-10-09/)).toBeVisible();
+  const disclosure = card.getByRole('group', { name: '持仓披露' });
+  await expect(disclosure).toContainText('直接计价 50.00%');
+  await expect(disclosure.getByRole('link', { name: '披露来源' })).toBeVisible();
+  const insets = await disclosure.evaluate(el => {
+    const box = el.closest('#fund-017436')!.getBoundingClientRect();
+    const period = el.firstElementChild!.getBoundingClientRect();
+    const link = el.querySelector('a')!.getBoundingClientRect();
+    return [period.left - box.left, box.right - link.right, box.bottom - link.bottom];
+  });
+  expect(Math.min(...insets)).toBeGreaterThanOrEqual(8);
+  expect(Math.abs(insets[0] - insets[1])).toBeLessThan(2);
   await expect(card.getByLabel('估算输入受限')).toBeVisible();
   await page.reload();
   await expect(card.getByRole('button', { name: '持仓', exact: true })).toHaveAttribute('aria-pressed', 'true');

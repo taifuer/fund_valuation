@@ -48,6 +48,7 @@
 }
 
 .table tr:hover td { background: #fafbfc; }
+.table :is(th, td):first-child { padding-left: 14px; }
 
 .stockCell {
   text-align: left;
@@ -131,16 +132,51 @@
 .up { color: var(--color-up); }
 .down { color: var(--color-down); }
 
-.footer {
-  padding: 6px 14px;
-  font-size: 11px;
-  color: #64748b;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.summary, .notes {
+  padding: 10px 14px;
+  color: var(--ink-faint);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
 }
 
-.footerLabel, .footerStrong { white-space: nowrap; }
+.summary, .disclosure, .facts, .breakdown, .breakdown > div {
+  display: flex;
+  align-items: center;
+}
+
+.summary {
+  background: var(--surface-muted);
+  border-block: 1px solid var(--surface-sunken);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.breakdown { gap: 20px; flex-wrap: wrap; }
+.breakdown > div { gap: 6px; white-space: nowrap; }
+.breakdown dd { color: var(--ink); font-weight: 600; }
+.breakdown dd.up { color: var(--color-up); }
+.breakdown dd.down { color: var(--color-down); }
+.breakdown > div:first-child dd { font-size: 14px; font-weight: 700; }
+.benchmark { overflow-wrap: anywhere; }
+
+.notes { display: grid; gap: 4px; }
+.disclosure { gap: 4px 16px; flex-wrap: wrap; }
+.period { color: #334155; }
+.facts { flex-wrap: wrap; gap: 4px 16px; }
+.facts span { white-space: nowrap; }
+.facts b { color: #334155; font-weight: 500; }
+.disclosure a {
+  margin-left: auto;
+  color: var(--chart-line);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.disclosure a:hover, .disclosure a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 @media (max-width: 720px) {
   .table { width: calc(100cqw + 394px); min-width: 0; }
@@ -155,25 +191,17 @@
   .colState { width: 74px; }
   .stockContent { flex-direction: column; gap: 1px; }
   .stockName, .stateTag { font-size: 11px; }
-  .container .notes, .footer { font-size: var(--font-small); }
   .stockName, .symbol { max-width: 100%; text-overflow: ellipsis; overflow: hidden; }
-  .table :is(th,td):first-child { position: sticky; left: 0; background: white; z-index: 1; padding-left: 8px; }
-  .footer { flex-wrap: wrap; padding: 8px; }
-  .footer span:last-child { flex-basis: 100%; }
+  .table :is(th,td):first-child { position: sticky; left: 0; background: white; z-index: 1; padding-left: 10px; }
+  .summary, .notes { padding: 8px 10px; }
+  .breakdown { width: 100%; justify-content: space-between; gap: 4px; }
+  .breakdown > div { flex-direction: column; gap: 2px; align-items: flex-start; }
+  .breakdown dd { font-size: 13px; line-height: 21px; }
+  .disclosure { gap: 6px; }
+  .facts { order: 1; flex-basis: 100%; column-gap: 12px; }
+  .disclosure a { padding-block: 6px; margin-block: -6px; }
 }
 
-.footerStrong {
-  font-weight: 700;
-  font-size: 12px;
-}
-
-.notes {
-  border-top: 1px solid #f8fafc;
-  color: var(--ink-faint);
-  font-size: 11px;
-  line-height: 18px;
-  padding: 4px 14px 8px;
-}
 .moreRow {
   display: flex;
   justify-content: center;

@@ -108,6 +108,11 @@ assert.equal(getMarketState('b_TWSE', new Date('2026-12-25T10:00:00+08:00')), 'h
 assert.equal(getMarketState('hkHSI', new Date('2027-02-05T13:00:00+08:00')), 'closed');
 assert.equal(getMarketState('b_TWSE', new Date('2027-02-03T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('b_KOSPI', new Date('2027-01-01T10:00:00+08:00')), 'holiday');
+assert.equal(getMarketState('sh000001', new Date('2027-02-12T10:00:00+08:00')), 'holiday');
+assert.equal(getMarketState('sh000001', new Date('2027-02-14T10:00:00+08:00')), 'weekend');
+assert.equal(getMarketState('sh000001', new Date('2027-02-15T10:00:00+08:00')), 'live');
+assert.equal(getMarketState('b_KOSPI', new Date('2027-07-19T10:00:00+08:00')), 'holiday');
+assert.equal(getMarketState('b_KOSPI', new Date('2027-12-31T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('hf_NK', new Date('2027-01-01T23:30:00+08:00')), 'holiday');
 
 {

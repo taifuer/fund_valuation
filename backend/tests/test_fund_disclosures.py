@@ -1,9 +1,24 @@
 import unittest
 
-from backend.fund_disclosures import assignment, disclosure_allocations, disclosure_history
+from backend.fund_disclosures import assignment, depositary_receipt_weights, disclosure_allocations, disclosure_history
 
 
 class FundDisclosureTests(unittest.TestCase):
+    def test_receipts_require_the_same_fund_date_and_stock_series(self):
+        text = ('<title>建信(539002)基金资产配置</title>var chartData = '
+                '{"Dates":["2026-06-30","2026-09-30"],"GP":[68.92,59.76],'
+                '"IsShowCTPZ":true,"CTPZ":[12.68,16.7]};')
+        def parse(page):
+            return depositary_receipt_weights(page, '539002', [('2026-09-30', .5976)])
+        self.assertAlmostEqual(parse(text)['2026-09-30'], .167)
+        self.assertEqual(parse(text.replace('16.7', '0')), {'2026-09-30': 0})
+        for before, after in [('539002', '017436'), ('59.76', '59.77'), ('true', 'false'),
+                              ('2026-09-30', '2025-09-30'), ('2026-06-30', '2026-09-30'),
+                              ('12.68,', ''), ('16.7', 'false'), ('16.7', '-1'), ('16.7', '50'),
+                              ('16.7', 'NaN'), ('16.7', 'null'), ('16.7', 'alert(1)')]:
+            with self.subTest(after=after):
+                self.assertEqual(parse(text.replace(before, after)), {})
+
     def test_parser_does_not_execute_javascript(self):
         self.assertIsNone(assignment('var value = (() => 42)();', 'value'))
         self.assertEqual(assignment('var value = {"safe":true};', 'value'), {'safe': True})

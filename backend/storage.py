@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(os.environ.get("FUND_VALUATION_DATA_DIR", ROOT_DIR / "data"))
 DB_PATH = DATA_DIR / "fund_valuation.db"
 RAW_DIR = DATA_DIR / "raw"
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 CACHE_BODY_COMPRESSION_MAGIC = b"\x00FVCZ1"
 CACHE_BODY_COMPRESSION_MIN_BYTES = 16 * 1024
 
@@ -280,6 +280,7 @@ MIGRATIONS: dict[int, str] = {
           raw_line TEXT NOT NULL, sanitized_line TEXT NOT NULL
         );
     """,
+    19: "",  # Add the optional allocation series below if not already present.
 }
 
 
@@ -449,6 +450,10 @@ def migrate_database(path: Path | None = None) -> int:
                             INSERT INTO market_quote_latest VALUES ({','.join('NEW.' + field for field in fields)})
                             ON CONFLICT(symbol) DO UPDATE SET {','.join(field + '=excluded.' + field for field in fields[1:])}
                             WHERE excluded.bucket_at>=market_quote_latest.bucket_at; END;'''
+            if version == 19:
+                columns = {row[1] for row in conn.execute("PRAGMA table_info(fund_disclosure_metadata)")}
+                if "depositary_receipt_weight" not in columns:
+                    script = "ALTER TABLE fund_disclosure_metadata ADD COLUMN depositary_receipt_weight REAL;"
             execute_migration(conn, script)
             conn.execute(f"PRAGMA user_version = {version}")
     return SCHEMA_VERSION

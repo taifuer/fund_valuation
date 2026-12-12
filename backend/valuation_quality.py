@@ -10,6 +10,25 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .estimation import eligible_daily_sample
+from .performance import finite_number
+
+
+def equity_comparison_error(row, details):
+    """Replay a disclosed equity ceiling, using only inputs saved with a one-day forecast."""
+    if (row['estimate_kind'] != 'pending' or row['estimate_model'] != 'holdingsBenchmark'
+            or row['comparison_date'] != row['base_nav_date']):
+        return None
+    equity = finite_number(details.get('disclosedEquityWeight'))
+    disclosed = finite_number(details.get('disclosedWeight'))
+    weight = finite_number(row['residual_weight'])
+    coverage = finite_number(row['coverage'])
+    contribution = finite_number(row['residual_contribution'])
+    if None in (equity, disclosed, weight, coverage, contribution):
+        return None
+    if not (0 <= coverage <= disclosed + 1e-6 and disclosed <= equity <= 1 and 0 < weight <= 1):
+        return None
+    delta = contribution * (max(0, equity - coverage) / weight - 1)
+    return abs(row['raw_change'] + delta - row['actual_change'])
 
 
 def valuation_quality_report(path: Path, *, days: int = 90, as_of: date | None = None) -> dict:
@@ -40,18 +59,32 @@ def valuation_quality_report(path: Path, *, days: int = 90, as_of: date | None =
     for (code, model, signature), samples in sorted(groups.items()):
         errors = [float(row['estimated_change']) - float(row['actual_change']) for row in samples]
         absolute_errors = sorted(map(abs, errors))
+        raw_errors = sorted(abs(float(row['raw_change']) - float(row['actual_change'])) for row in samples)
+        tail = math.ceil(len(samples) * 0.95) - 1
         missing = []
+        comparisons = []
         for row in samples:
             details = json.loads(row['details_json'])
             weight = details.get('disclosedWeight')
             if isinstance(weight, (int, float)):
                 missing.append(max(weight - row['coverage'], 0) * 100)
+            alternative = equity_comparison_error(row, details)
+            if alternative is not None:
+                comparisons.append((abs(row['raw_change'] - row['actual_change']), alternative))
         summaries.append({
             'code': code, 'modelVersion': model, 'inputSignature': signature,
             'sampleCount': len(samples), 'startDate': samples[0]['target_date'], 'endDate': samples[-1]['target_date'],
             'maePp': round(sum(map(abs, errors)) / len(errors), 4),
+            'rawMaePp': round(sum(raw_errors) / len(samples), 4),
+            'adjustedSampleCount': sum(row['raw_change'] != row['estimated_change'] for row in samples),
+            'equityComparison': {
+                'sampleCount': len(comparisons),
+                'rawMaePp': round(sum(pair[0] for pair in comparisons) / len(comparisons), 4),
+                'combinedMaePp': round(sum(pair[1] for pair in comparisons) / len(comparisons), 4),
+            } if comparisons else None,
             'biasPp': round(sum(errors) / len(errors), 4),
-            'p95AbsoluteErrorPp': round(absolute_errors[max(0, math.ceil(len(errors) * 0.95) - 1)], 4),
+            'p95AbsoluteErrorPp': round(absolute_errors[tail], 4),
+            'rawP95AbsoluteErrorPp': round(raw_errors[tail], 4),
             'maxAbsoluteErrorPp': round(absolute_errors[-1], 4),
             'estimateModel': samples[0]['estimate_model'],
             'averageCoveragePct': round(sum(row['coverage'] for row in samples) / len(samples) * 100, 2),

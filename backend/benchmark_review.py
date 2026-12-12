@@ -14,12 +14,14 @@ from statistics import mean
 from backend.estimation import eligible_daily_sample
 
 
-def candidate_errors(row, prices):
+def candidate_errors(row, prices, *, sector=False):
     """Only compare same-day raw returns whose original residual can be reproduced."""
     if not eligible_daily_sample(row) or row['comparison_date'] != row['base_nav_date']:
         return None
     symbol = row['benchmark_symbol']
-    other = '.INX' if symbol == '.NDX' else '.NDX'
+    if symbol not in ('.INX', '.NDX'):
+        return None
+    other = 'SOX' if sector else ('.INX' if symbol == '.NDX' else '.NDX')
     try:
         weight = float(row['residual_weight'])
         fx = 1 + float(json.loads(row['details_json'])['benchmarkFxChangePercent']) / 100
@@ -29,6 +31,8 @@ def candidate_errors(row, prices):
         def contribution(key):
             start = prices[key, row['comparison_date']]
             end = prices[key, row['target_date']]
+            if not (0 < start < math.inf and 0 < end < math.inf):
+                raise ValueError('invalid close')
             return weight * (fx * end / start - 1) * 100
 
         original, alternative = contribution(symbol), contribution(other)
@@ -36,6 +40,8 @@ def candidate_errors(row, prices):
             return None
         error = row['raw_change'] - row['actual_change']
         delta = alternative - original
+        if sector:
+            return {'current': abs(error), 'halfSOX': abs(error + delta / 2)}
         return {'current': abs(error), 'blend': abs(error + delta / 2), 'alternative': abs(error + delta)}
     except (ValueError, TypeError, KeyError, ZeroDivisionError):
         return None
@@ -57,11 +63,15 @@ def evaluate(samples):
         values = sorted(errors[name] for _, _, errors in test)
         return {'maePp': round(mean(values), 4), 'p90Pp': round(values[math.ceil(len(values) * .9) - 1], 4)}
 
-    return {**result, 'training': len(train), 'holdout': len(test), 'holdoutFrom': test[0][0],
-            'selected': selected, 'original': metrics('current'), 'candidate': metrics(selected)}
+    summary = {**result, 'training': len(train), 'holdout': len(test), 'holdoutFrom': test[0][0],
+               'selected': selected, 'original': metrics('current'), 'candidate': metrics(selected)}
+    if 'halfSOX' in train[0]:
+        # Show the pre-specified blend even if the training period preferred the original.
+        summary['halfSOX'] = metrics('halfSOX')
+    return summary
 
 
-def benchmark_review(path: Path, days: int = 150, as_of: date | None = None):
+def benchmark_review(path: Path, days: int = 150, as_of: date | None = None, *, sector=False):
     end = as_of or date.today()
     start = (end - timedelta(days=max(1, days) - 1)).isoformat()
     groups = defaultdict(list)
@@ -70,8 +80,10 @@ def benchmark_review(path: Path, days: int = 150, as_of: date | None = None):
         db.execute('PRAGMA query_only=ON')
         prices = {(symbol, day): price for symbol, day, price in db.execute("""
             SELECT symbol,date,close FROM market_history
-            WHERE source='sina-us' AND symbol IN ('.INX','.NDX') AND date BETWEEN date(?,'-31 days') AND ?
-        """, (start, end.isoformat())) if price and price > 0 and math.isfinite(price)}
+            WHERE ((source='sina-us' AND symbol IN ('.INX','.NDX'))
+                OR (? AND source='yahoo-index' AND symbol='SOX'))
+              AND date BETWEEN date(?,'-31 days') AND ?
+        """, (sector, start, end.isoformat())) if price and price > 0 and math.isfinite(price)}
         for row in db.execute("""
             SELECT s.*, (SELECT MAX(h.date) FROM fund_nav_history h
                WHERE h.code=s.code AND h.date<s.target_date) AS previous_nav_date
@@ -82,7 +94,7 @@ def benchmark_review(path: Path, days: int = 150, as_of: date | None = None):
             ORDER BY target_date
         """, (start, end.isoformat())):
             group = groups[row['code'], row['model_version'], row['benchmark_symbol']]
-            errors = candidate_errors(row, prices)
+            errors = candidate_errors(row, prices, sector=sector)
             if errors:
                 group.append((row['target_date'], row['holding_report_date'], errors))
     return [{'code': code, 'model': version, 'benchmark': symbol, **evaluate(samples)}
@@ -93,8 +105,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--database', type=Path, required=True)
     parser.add_argument('--days', type=int, default=150)
+    parser.add_argument('--sector', action='store_true', help='Compare the original benchmark to a fixed 50% SOX blend')
     parser.add_argument('--codes', nargs='*', help='Only print these fund codes')
     args = parser.parse_args()
-    for result in benchmark_review(args.database, args.days):
+    for result in benchmark_review(args.database, args.days, sector=args.sector):
         if not args.codes or result['code'] in args.codes:
             print(json.dumps(result))

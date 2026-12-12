@@ -3475,6 +3475,61 @@ class ServerDataRefreshTests(unittest.TestCase):
                 self.assertEqual(item['missingHoldingPeriods'], [])
                 self.assertEqual(item['expectedHoldingPeriodCount'], 0)
 
+    def test_receipts_comparison_survives_only_unchanged_stock_weights_and_does_not_replace_model(self):
+        from backend.estimation import estimate_cumulative_return
+        primary = ('var Data_assetAllocation={"categories":["2026-09-30"],'
+                   '"series":[{"name":"股票占净比","data":[59.76]}]};')
+        supplement = ('<title>建信(539002)</title>var chartData={"Dates":["2026-09-30"],'
+                      '"GP":[59.76],"CTPZ":[16.7],"IsShowCTPZ":true};')
+        holdings = [dict(sinaSymbol='gb_test', weight=.64, currency='USD', reportDate='2026-09-30')]
+        def refresh(page, extra):
+            with patch.object(server, 'fetch_upstream', side_effect=[(200, '', page.encode()), extra]):
+                server.refresh_fund_disclosure_metadata('539002')
+            return server.fund_holding_disclosure('539002', holdings)
+
+        result = refresh(primary, (200, '', supplement.encode()))
+        self.assertEqual(result['disclosedEquityWeight'], .7646)
+        self.assertEqual(result['equityWeight'], .5976)
+        self.assertAlmostEqual(result['depositaryReceiptWeight'], .167)
+        self.assertFalse(result['allocationApplied'])
+        cumulative = estimate_cumulative_return(
+            holdings, base_date='2026-11-19', target_date='2026-11-20',
+            equity_weight=result['disclosedEquityWeight'], benchmark=server.universe_fund_benchmark('539002'),
+            price_lookup=lambda *_: 10, fx_lookup=lambda *_: 7,
+            benchmark_lookup=lambda source, symbol, day: 100 if day == '2026-11-19' else 101)
+        self.assertAlmostEqual(cumulative['residualWeight'], .1246)
+        self.assertAlmostEqual(cumulative['return'], .001246)
+        from backend.valuation_quality import valuation_quality_report
+        server.store_fund_estimate_snapshots({'539002': {
+            'officialNavDate': '2026-11-19', 'officialNav': 1, 'holdingDisclosure': result,
+            'holdingReportDate': '2026-09-30',
+            'pending': dict(targetDate='2026-11-20', comparisonDate='2026-11-19', coverage=.64,
+                            inputSignature='stock-only', complete=True, model='holdingsBenchmark',
+                            changePercent=.36, rawChangePercent=.36, residualWeight=.36,
+                            residualContributionPercent=.36, estimatedNav=1.0036),
+        }})
+        with server.get_conn() as conn:
+            conn.executemany("INSERT INTO fund_nav_history VALUES ('539002',?,1,0,1)",
+                             [('2026-11-19',), ('2026-11-20',)])
+        server.reconcile_fund_estimate_snapshots(['539002'])
+        self.assertEqual(refresh(primary, TimeoutError())['disclosedEquityWeight'], .7646)
+        self.assertEqual(refresh(primary, (200, '', b'bad'))['disclosedEquityWeight'], .7646)
+        revised = refresh(primary.replace('59.76', '59.70'), (200, '', supplement.encode()))
+        self.assertIsNone(revised['depositaryReceiptWeight'])
+        self.assertIsNone(revised['disclosedEquityWeight'])
+        self.assertFalse(revised['allocationApplied'])
+        report = valuation_quality_report(server.DB_PATH, as_of=date(2026, 11, 21))
+        self.assertEqual(report['groups'][0]['equityComparison'],
+                         {'sampleCount': 1, 'rawMaePp': .36, 'combinedMaePp': .1246})
+
+    def test_receipts_are_not_requested_for_composite_configured_or_official_funds(self):
+        page = 'var Data_assetAllocation={"categories":["2026-09-30"],"series":[{"name":"股票占净比","data":[80]}]};'
+        for code in ('004877', '501312', '017091'):
+            with patch.object(server, 'fetch_upstream', return_value=(200, '', page.encode())) as fetch:
+                server.refresh_fund_disclosure_metadata(code)
+                self.assertEqual(fetch.call_count, 1)
+            self.assertFalse(server.fund_holding_disclosure(code, [{'reportDate': '2026-09-30'}])['allocationApplied'])
+
     def test_smaller_same_period_holdings_cannot_replace_expanded_disclosure(self):
         rows = [{'reportDate': '2026-06-30', 'rank': rank, 'stockCode': f'A{rank}', 'name': 'A', 'weight': 0.01} for rank in range(1, 21)]
         self.assertTrue(server.store_fund_holdings('017436', rows))

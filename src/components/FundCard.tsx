@@ -114,6 +114,7 @@ function FundDetails({
             missingFxCount={estimate.missingFxCount}
             currencyChanges={estimate.currencyChanges}
             projection={projection}
+            disclosure={estimate.projections?.holdingDisclosure}
             marketStates={marketStates}
             estimateEnabled={estimateEnabled}
             projectionRequired={projectionRequired}
