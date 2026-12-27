@@ -24,7 +24,10 @@
 .metrics div { padding: 10px; }
 .metrics span { color: var(--ink-faint); display: block; font-size: 10px; }
 .metrics strong { color: #0f172a; display: block; font-size: 18px; margin-top: 3px; }
+.calendar { grid-column: span 3; }
+.calendar strong { font-size: 13px; overflow-wrap: anywhere; }
 .panel { padding: 12px; }
+.panel + .panel { margin-top: 10px; }
 .panel h3 { color: #334155; font-size: 13px; margin-bottom: 8px; }
 .empty { color: var(--ink-faint); font-size: 12px; padding: 18px; text-align: center; }
 .tableWrap { overflow-x: auto; }

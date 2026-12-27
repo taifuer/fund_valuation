@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { selectYearToDate, intervalMetrics, formatReturn, returnTone, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
+import { beijingYear, selectYearToDate, intervalMetrics, formatReturn, returnTone, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
 import { nextChartIndex } from '../chartKeyboard';
 import { fetchMarketHistory } from '../api';
 import { useChartWidth } from '../hooks/useChartWidth';
@@ -238,11 +238,12 @@ export function MarketHistoryChart({ item, currentQuote, initialRange = '3m', as
   }, [range]);
 
   const selectedRange = RANGES.find((rangeItem) => rangeItem.key === range) ?? RANGES[2];
+  const year = beijingYear();
   const visible = useMemo(() => {
     const points = asOf ? history.filter(point => point.date <= asOf) : history;
-    if (range === 'ytd') return selectYearToDate(points);
+    if (range === 'ytd') return selectYearToDate(points, year);
     return selectRange(points, selectedRange.days);
-  }, [asOf, history, range, selectedRange.days]);
+  }, [asOf, history, range, selectedRange.days, year]);
   const incompleteRange = selectedRange.days !== null && visible.length > 0
     && visible[0].date > cutoffDate(visible[visible.length - 1].date, selectedRange.days);
 
@@ -314,7 +315,9 @@ export function MarketHistoryChart({ item, currentQuote, initialRange = '3m', as
         {displayLoading && <div className={styles.state} role="status">历史行情加载中...</div>}
         {!displayLoading && displayError && <div className={styles.stateError} role="alert">{displayError}</div>}
         {!displayLoading && !displayError && displayEmpty && <div className={styles.state}>暂无历史行情</div>}
-        {!displayLoading && !displayError && !displayEmpty && !metrics && <div className={styles.state}>历史行情不足，至少需要两个交易日</div>}
+        {!displayLoading && !displayError && !displayEmpty && !metrics && <div className={styles.state}>
+          {range === 'ytd' && visible.length === 0 ? '今年暂无收盘数据' : '历史行情不足，至少需要两个交易日'}
+        </div>}
         {!displayLoading && !displayEmpty && metrics && (
           <>
             <div className={styles.metrics}>

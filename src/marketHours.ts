@@ -13,6 +13,7 @@ interface MarketCalendar {
 }
 
 interface FuturesCalendar {
+  key: string;
   timezone: string;
   sessions: Session[];
   holidays: (year: string) => Set<string>;
@@ -26,6 +27,8 @@ type HolidaysJson = {
   years: Record<string, Record<string, {
     holidays?: string[];
     halfDays?: Record<string, [string, string][]>;
+    specialSessions?: Record<string, [string, string][]>;
+    closeWithoutReopenCT?: Record<string, { equity: string; commodity: string }>;
   }>>;
 };
 const HOLIDAYS_BY_YEAR = (holidaysData as unknown as HolidaysJson).years;
@@ -46,12 +49,18 @@ function holidaysFor(market: string, year: string): Set<string> {
   return set;
 }
 
+const sessionCache = new Map<string, Record<string, Session[]>>();
 function halfDaysFor(market: string, year: string): Record<string, Session[]> {
-  const raw = HOLIDAYS_BY_YEAR[year]?.[market]?.halfDays ?? {};
+  const cacheKey = `${market}:${year}`;
+  const cached = sessionCache.get(cacheKey);
+  if (cached) return cached;
+  const entry = HOLIDAYS_BY_YEAR[year]?.[market];
+  const raw = { ...entry?.halfDays, ...entry?.specialSessions };
   const result: Record<string, Session[]> = {};
   for (const [date, sessions] of Object.entries(raw)) {
     result[date] = sessions.map(([start, end]) => ({ start: parseHHMM(start), end: parseHHMM(end) }));
   }
+  sessionCache.set(cacheKey, result);
   return result;
 }
 
@@ -105,6 +114,7 @@ const MARKETS: Record<string, MarketCalendar> = {
 
 const FUTURES_MARKETS: Record<string, FuturesCalendar> = {
   hk_futures: {
+    key: 'hk_futures',
     timezone: 'Asia/Hong_Kong',
     sessions: [
       { start: [9, 15], end: [12, 0] },
@@ -114,6 +124,7 @@ const FUTURES_MARKETS: Record<string, FuturesCalendar> = {
     holidays: (year) => holidaysFor('hk', year),
   },
   jp_futures: {
+    key: 'jp_futures',
     timezone: 'Asia/Tokyo',
     sessions: [
       { start: [7, 30], end: [14, 25] },
@@ -143,7 +154,7 @@ function zonedNow(timezone: string, date = new Date()): ZonedNow {
   }).formatToParts(date);
 
   const value = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  const hour = Number(value('hour'));
+  const hour = Number(value('hour')) % 24;
   const minute = Number(value('minute'));
 
   return {
@@ -201,34 +212,19 @@ function isTradingDate(date: string, weekday: string, holidays: Set<string>): bo
 }
 
 function isInFuturesSession(calendar: FuturesCalendar, local: ZonedNow): boolean {
-  const holidays = calendar.holidays(local.date.slice(0, 4));
-  return calendar.sessions.some((s) => {
-    const start = s.start[0] * 60 + s.start[1];
-    const end = s.end[0] * 60 + s.end[1];
-
-    if (start < end) {
-      return (
-        local.minutes >= start &&
-        local.minutes < end &&
-        isTradingDate(local.date, local.weekday, holidays)
-      );
-    }
-
-    if (local.minutes >= start) {
-      return isTradingDate(local.date, local.weekday, holidays);
-    }
-
-    if (local.minutes < end) {
-      const prevDate = previousDate(local.date);
-      const prevWeekday = previousWeekday(local.weekday);
-      // prevDate may fall in the prior calendar year (e.g. Jan 1 -> Dec 31);
-      // look up its own year's holidays so a Dec-31 holiday is honored.
-      const prevHolidays = calendar.holidays(prevDate.slice(0, 4));
-      return isTradingDate(prevDate, prevWeekday, prevHolidays);
-    }
-
-    return false;
-  });
+  function matches(day: string, weekday: string, overnight: boolean) {
+    const year = day.slice(0, 4);
+    if (!isTradingDate(day, weekday, calendar.holidays(year))) return false;
+    const sessions = halfDaysFor(calendar.key, year)[day] ?? calendar.sessions;
+    return sessions.some(s => {
+      const start = s.start[0] * 60 + s.start[1];
+      const end = s.end[0] * 60 + s.end[1];
+      return overnight ? end < start && local.minutes < end
+        : start <= local.minutes && (end < start || local.minutes < end);
+    });
+  }
+  return matches(local.date, local.weekday, false)
+    || matches(previousDate(local.date), previousWeekday(local.weekday), true);
 }
 
 function futuresMarketKey(sinaSymbol: string): string | null {
@@ -291,13 +287,13 @@ export function marketLocalDate(sinaSymbol: string, beijingTime: string): string
 }
 
 /** Last regular-session end minute-of-day for a market (the official close). */
-function marketRegularCloseMinutes(key: string): number | null {
+function marketRegularCloseMinutes(key: string, day: string): number | null {
   // Futures markets trade overnight; their "close" semantics differ and they
   // are not fund holdings, so this is only meaningful for equity markets.
   const calendar = MARKETS[key];
   if (!calendar) return null;
   let maxEnd = -1;
-  for (const s of calendar.sessions) {
+  for (const s of calendar.halfDays(day.slice(0, 4))[day] ?? calendar.sessions) {
     // Only count same-day sessions (start < end); ignore overnight legs.
     if (s.start[0] * 60 + s.start[1] < s.end[0] * 60 + s.end[1]) {
       maxEnd = Math.max(maxEnd, s.end[0] * 60 + s.end[1]);
@@ -339,14 +335,14 @@ export function quoteIsAfterNavClose(
   }).formatToParts(d);
   const v = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   const localDate = `${v('year')}-${v('month')}-${v('day')}`;
-  const localMinutes = Number(v('hour')) * 60 + Number(v('minute'));
+  const localMinutes = (Number(v('hour')) % 24) * 60 + Number(v('minute'));
 
   if (localDate > navDate) return true;
   if (localDate < navDate) return false;
   // Same day as navDate: count only if the quote time is after the regular
   // close (after-hours session). A regular-session or pre-market quote on
   // navDate itself was already reflected in the official NAV.
-  const closeMinutes = marketRegularCloseMinutes(key);
+  const closeMinutes = marketRegularCloseMinutes(key, localDate);
   if (closeMinutes == null) return null;
   return localMinutes > closeMinutes;
 }
@@ -356,9 +352,16 @@ export function getMarketState(sinaSymbol: string, now = new Date()): MarketStat
   if (!key) return 'closed';
 
   if (key === 'us_futures') {
-    const local = zonedNow('America/New_York', now);
-    const maintenanceStart = 17 * 60;
-    const maintenanceEnd = 18 * 60;
+    const local = zonedNow('America/Chicago', now);
+    const year = local.date.slice(0, 4);
+    if (holidaysFor(key, year).has(local.date)) return 'holiday';
+    const close = HOLIDAYS_BY_YEAR[year]?.[key]?.closeWithoutReopenCT?.[local.date];
+    if (close) {
+      const [hour, minute] = parseHHMM(['hf_GC', 'hf_SI', 'hf_CL'].includes(sinaSymbol) ? close.commodity : close.equity);
+      if (local.minutes >= hour * 60 + minute) return 'closed';
+    }
+    const maintenanceStart = 16 * 60;
+    const maintenanceEnd = 17 * 60;
 
     if (local.weekday === 'Sat') return 'weekend';
     if (local.weekday === 'Sun') return local.minutes >= maintenanceEnd ? 'live' : 'closed';

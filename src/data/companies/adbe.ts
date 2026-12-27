@@ -17,6 +17,11 @@ export default defineCompany({
     "sourceUrl": "https://news.adobe.com/news/2026/12/adobe-q4fy26-financial-results"
   },
   "reportReferences": [{
+    "period": "FY2026",
+    "publishedAt": "2026-12-09",
+    "sourceLabel": "Adobe FY2026 全年业绩 · SEC 8-K 附表",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000177/adbeex991q426.htm"
+  }, {
     "period": "FY2026 Q3",
     "publishedAt": "2026-09-22",
     "sourceLabel": "Adobe FY2026 Q3 · 已复核 SEC 10-Q",

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatReturn, returnTone } from '../historyMetrics';
+import { displayRange, formatReturn, returnTone } from '../historyMetrics';
 import { fetchFundProfiles, fetchFundPurchaseStatuses, fetchFundReturnSummaries } from '../api';
 import type { Fund, FundPurchaseData, FundRangeReturn, FundReturnRangeKey, FundReturnSummary } from '../types';
 import { fundStrategyLabel } from '../fundClassification';
@@ -38,7 +38,7 @@ function purchaseTone(status: string): string {
 
 function ReturnItems({ summary }: { summary: FundReturnSummary | null }) {
   const items = RETURN_RANGES
-    .map((key) => summary?.ranges[key])
+    .map((key) => displayRange(key, summary?.ranges[key]))
     .filter((item): item is FundRangeReturn => item != null);
   if (items.length === 0) return <span className={styles.empty}>暂无区间收益</span>;
   return (

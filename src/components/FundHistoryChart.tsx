@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { selectYearToDate, intervalMetrics, formatReturn, returnTone, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
+import { beijingYear, selectYearToDate, intervalMetrics, formatReturn, returnTone, historyCutoff as cutoffDate, dailyHistoryCovered } from '../historyMetrics';
 import { nextChartIndex } from '../chartKeyboard';
 import type { FundHistoryPoint, HistoryRangeKey } from '../types';
 import { useFundHistory } from '../hooks/useFundHistory';
@@ -165,11 +165,12 @@ export default function FundHistoryChart({ fundCode, initialRange = '3m', asOf }
   const { width: chartWidth, ref: chartRef } = useChartWidth();
 
   const selectedRange = RANGES.find((item) => item.key === range) ?? RANGES[2];
+  const year = beijingYear();
   const visible = useMemo(() => {
     const points = asOf ? history.filter(point => point.date <= asOf) : history;
-    if (range === 'ytd') return selectYearToDate(points);
+    if (range === 'ytd') return selectYearToDate(points, year);
     return selectRange(points, selectedRange.days);
-  }, [asOf, history, range, selectedRange.days]);
+  }, [asOf, history, range, selectedRange.days, year]);
   const incompleteRange = selectedRange.days !== null && visible.length > 0
     && visible[0].date > cutoffDate(visible[visible.length - 1].date, selectedRange.days);
 
@@ -237,7 +238,9 @@ export default function FundHistoryChart({ fundCode, initialRange = '3m', asOf }
 
       {loading && <div className={styles.state} role="status">历史净值加载中...</div>}
       {!loading && error && <div className={styles.stateError} role="alert">{error}</div>}
-      {!loading && !error && !metrics && <div className={styles.state}>历史净值不足，至少需要两个交易日</div>}
+      {!loading && !error && !metrics && <div className={styles.state}>
+        {range === 'ytd' && visible.length === 0 ? '今年暂无已公布净值' : '历史净值不足，至少需要两个交易日'}
+      </div>}
       {!loading && metrics && (
         <>
           <div className={styles.metrics}>

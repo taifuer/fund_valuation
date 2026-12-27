@@ -310,6 +310,12 @@ export default defineCompany({
       1638000
     ]
   ],
+  "reportReferences": [{
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-10-30",
+    "sourceLabel": "Amazon FY2026 Q3 · SEC 10-Q",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000040/amzn-20260930.htm"
+  }],
   "latestReport": {
     "period": "FY2026 Q3",
     "publishedAt": "2026-10-29",

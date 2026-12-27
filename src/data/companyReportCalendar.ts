@@ -2,12 +2,7 @@ import type { CompanyReportEvent } from '../types';
 import { companies } from './companies';
 import { secCompanyReportEvents } from './companyReportCalendar.sec';
 
-const confirmedScheduledReports: CompanyReportEvent[] = [
-  { companyId: 'oracle', period: 'FY2027 Q2', publishedAt: '2026-12-14', status: 'scheduled',
-    sourceLabel: 'Oracle 第二季度业绩发布日期公告', sourceUrl: 'https://investor.oracle.com/faq/default.aspx?print=1' },
-  { companyId: 'micron', period: 'FY2027 Q1', publishedAt: '2026-12-17', status: 'scheduled',
-    sourceLabel: '美光第一季度业绩发布日期公告', sourceUrl: 'https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/default.aspx' },
-];
+const confirmedScheduledReports: CompanyReportEvent[] = [];
 
 function reportKey(event: CompanyReportEvent): string {
   return `${event.companyId}:${event.period}`;

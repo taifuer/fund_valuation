@@ -358,6 +358,12 @@ export default defineCompany({
       204757
     ]
   ],
+  "reportReferences": [{
+    "period": "FY2026 Q3",
+    "publishedAt": "2026-10-29",
+    "sourceLabel": "Alphabet FY2026 Q3 · SEC 10-Q",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+  }],
   "latestReport": {
     "period": "FY2026 Q3",
     "publishedAt": "2026-10-28",

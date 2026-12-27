@@ -9,7 +9,7 @@ export default defineCompany({
   "regionLabel": "中国",
   "currency": "CNY",
   "sourceName": "宁德时代投资者关系",
-  "sourceUrl": "https://www.catl.com/investors/",
+  "sourceUrl": "https://www.catl.com/inverelations/",
   "methodologyNote": "营业利润和研发费用采用合并利润表费用化口径，单季值按累计值减去上一累计期间计算；员工规模变化需结合动力电池和储能产能扩张观察。",
   "employeeScope": "年末在职员工",
   "employeeMarkers": [

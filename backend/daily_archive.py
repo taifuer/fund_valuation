@@ -19,6 +19,12 @@ from .storage import get_conn, migrate_database
 SUPPORTED = {'sina-cn', 'sina-us', 'tencent-hk', 'twse-official', 'naver-korea', 'nikkei-index'}
 FRED_SERIES = {('sina-us', '.IXIC'): 'NASDAQCOM', ('sina-us', '.NDX'): 'NASDAQ100',
                ('nikkei-index', 'N225'): 'NIKKEI225'}
+HOUR_MS = 3600 * 1000
+REVIEW_DELAY_MS = 30 * 24 * HOUR_MS
+
+
+class ArchiveReviewRequired(ValueError):
+    """A valid response that cannot be safely joined to the stored series."""
 
 
 def archive_request(source: str, symbol: str, oldest: str) -> tuple[str, str, str, str]:
@@ -26,7 +32,8 @@ def archive_request(source: str, symbol: str, oldest: str) -> tuple[str, str, st
     # Two calendar years stay below Tencent's 640-row cap, with an overlap
     # against the existing daily series to verify price basis and identity.
     start = date(first.year - 1, 1, 1).isoformat()
-    end = date(first.year, 12, 31).isoformat()
+    # A late-December first row may otherwise leave only one or two overlapping sessions.
+    end = max(date(first.year, 12, 31), first + timedelta(days=21)).isoformat()
     if (source, symbol) in FRED_SERIES:
         params = {'id': FRED_SERIES[source, symbol], 'cosd': start, 'coed': end}
         return (f'https://fred.stlouisfed.org/graph/fredgraph.csv?{urlencode(params)}',
@@ -93,9 +100,9 @@ def parse_archive(source: str, symbol: str, text: str, start: str, end: str) -> 
 def validate_overlap(rows: list[tuple[str, float]], existing: dict[str, float], *, required: bool) -> None:
     overlap = [(close, existing[day]) for day, close in rows if day in existing]
     if required and len(overlap) < 3:
-        raise ValueError('Insufficient daily overlap to verify archive identity')
+        raise ArchiveReviewRequired('Insufficient daily overlap to verify archive identity')
     if any(old <= 0 or abs(close / old - 1) > 0.001 for close, old in overlap):
-        raise ValueError('Archive disagrees with stored cash close or price basis')
+        raise ArchiveReviewRequired('Archive disagrees with stored cash close or price basis')
 
 
 def refresh(*, max_requests: int = 4, items: list[str] | None = None, retry_failed: bool = False) -> dict:
@@ -126,23 +133,24 @@ def refresh(*, max_requests: int = 4, items: list[str] | None = None, retry_fail
         if due > now and url == previous_url and not (retry_failed and state in {'error', 'review'}):
             continue
         pending.append((oldest <= five_year_start, checked, item, oldest))
-    result = {'checked': 0, 'inserted': 0, 'errors': [], 'boundaries': []}
+    result = {'checked': 0, 'inserted': 0, 'errors': [], 'review': [], 'boundaries': []}
     for _, _, item, oldest in sorted(pending)[:max(0, min(max_requests, 100))]:
         source, symbol = item.split(':', 1)
         url, referer, start, end = archive_request(source, symbol, oldest)
         status, error, earliest = 'extended', '', oldest
         next_check = now
+        checked, due, previous_url, previous_state = states.get((source, symbol), (0, 0, '', ''))
+        retrying = previous_url == url and previous_state in {'error', 'review'}
         try:
             fingerprint = hashlib.sha256(url.encode()).hexdigest()[:12]
             fred = (source, symbol) in FRED_SERIES
-            previous_state = states.get((source, symbol), (0, 0, '', ''))[3]
             # A successful HTTP response may still contain invalid data. Retry
             # the provider after backoff, not that response's 30-day cache.
             http_status, _, body = fetch_upstream(url, referer=referer,
                 content_type='text/csv' if fred else 'application/json',
                 cache_key=f'daily-archive:{item}:{start}:{end}:{fingerprint}',
                 kind='daily-archive', ttl_seconds=30 * 24 * 60 * 60,
-                force_refresh=previous_state == 'error', use_requests=fred)
+                force_refresh=retrying, use_requests=fred)
             if http_status >= 400:
                 raise ValueError(f'Archive HTTP {http_status}')
             rows = parse_archive(source, symbol, decode_body(body), start, end)
@@ -158,14 +166,18 @@ def refresh(*, max_requests: int = 4, items: list[str] | None = None, retry_fail
             result['inserted'] += len(additions)
             earliest = min(oldest, rows[0][0])
             if earliest >= oldest:
-                status, next_check = 'source-boundary', now + 30 * 86400 * 1000
+                status, next_check = 'source-boundary', now + REVIEW_DELAY_MS
                 result['boundaries'].append(item)
             if additions:
                 response_cache_clear_marketreturns_item(item)
+        except ArchiveReviewRequired as exc:
+            status, error, next_check = 'review', str(exc), now + REVIEW_DELAY_MS
+            result['review'].append(f'{item}: {error}')
         except Exception as exc:
-            status, error, next_check = 'error', str(exc), now + 6 * 3600 * 1000
-            if error.startswith('Archive disagrees'):
-                status, next_check = 'review', now + 30 * 86400 * 1000
+            # Reuse the persisted delay so restarting the worker cannot reset the backoff.
+            previous_delay = due - checked if retrying and previous_state == 'error' else 0
+            delay = min(48 * HOUR_MS, max(6 * HOUR_MS, 2 * previous_delay))
+            status, error, next_check = 'error', str(exc), now + delay
             result['errors'].append(f'{item}: {error}')
         with get_conn() as conn:
             conn.execute('''INSERT INTO market_history_backfill VALUES (?,?,?,?,?,?,?,?)

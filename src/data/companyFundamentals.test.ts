@@ -283,6 +283,8 @@ describe('company fundamentals offline dataset', () => {
     expect(annualEmployees('mediatek', 'FY2025')).toBe(22869);
     expect(annualEmployees('foxconn', 'FY2025')).toBe(900000);
     expect(annualEmployees('broadcom', 'FY2019')).toBe(19000);
+    expect(annualEmployees('broadcom', 'FY2026')).toBe(31000);
+    expect(annualEmployees('appliedMaterials', 'FY2026')).toBe(41500);
     expect(annualEmployees('oracle', 'FY2026')).toBe(141000);
     expect(annualEmployees('tcs', 'FY2026')).toBe(584519);
     expect(annualEmployees('jd', 'FY2025')).toBe(776682);
@@ -472,9 +474,9 @@ describe('company fundamentals offline dataset', () => {
   it('includes December disclosures without filling undisclosed quarterly headcount', () => {
     const expected = [
       ['broadcom', 'FY2026 Q4', '2026-11-01', 35442, 19436, 2971, '2026-12-09'],
-      ['oracle', 'FY2027 Q1', '2026-08-31', 19345, 6728, 2401, '2026-09-11'],
+      ['oracle', 'FY2027 Q2', '2026-11-30', 22089, 7430, 2524, '2026-12-14'],
       ['adbe', 'FY2026 Q4', '2026-11-27', 6866, 2418, 1233, '2026-12-09'],
-      ['micron', 'FY2026 Q4', '2026-09-03', 54229, 43751, 1913, '2026-10-09'],
+      ['micron', 'FY2027 Q1', '2026-12-03', 63613, 52763, 1855, '2026-12-17'],
     ] as const;
     for (const [id, period, periodEnd, revenue, profit, research, publishedAt] of expected) {
       const company = companyFundamentalsDataset.companies.find(item => item.id === id)!;

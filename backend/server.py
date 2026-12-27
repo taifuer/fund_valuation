@@ -245,11 +245,11 @@ def _holidays_for(market: str, year: int) -> set[str]:
     return set(holidays) if isinstance(holidays, list) else set()
 
 
-def _half_days_for(market: str, year: int) -> dict[str, list[tuple[str, str]]]:
+def _half_days_for(market: str, year: int, field: str = "halfDays") -> dict[str, list[tuple[str, str]]]:
     raw = _load_holidays_json().get(str(year), {}).get(market, {})
     if not isinstance(raw, dict):
         return {}
-    half_days = raw.get("halfDays")
+    half_days = raw.get(field)
     if not isinstance(half_days, dict):
         return {}
     result: dict[str, list[tuple[str, str]]] = {}
@@ -312,10 +312,7 @@ MARKET_CALENDARS: dict[str, dict[str, Any]] = {
         "timezone": "Asia/Hong_Kong",
         "sessions": [("09:15", "12:00"), ("13:00", "16:30"), ("17:15", "03:00")],
         "holidays": lambda year, m="hk": _holidays_for(m, year),
-        # Futures markets do NOT inherit equity half-day sessions (the old code
-        # had no half_days key here); in_futures_sessions only treats status
-        # 'open' as tradable, so an empty half_days map keeps them 'open'.
-        "half_days": lambda year: {},
+        "half_days": lambda year: _half_days_for("hk_futures", year),
         "source": "HKEX derivatives sessions; HK equity holiday reference",
     },
     "jp_futures": {
@@ -332,15 +329,20 @@ def is_weekend(dt: datetime) -> bool:
     return dt.weekday() >= 5
 
 
-def calendar_coverage(year: int | None = None) -> dict:
-    current = year or datetime.now(ZoneInfo('Asia/Shanghai')).year
+def calendar_coverage(year: int | None = None, *, today: date | None = None) -> dict:
+    today = today or datetime.now(ZoneInfo('Asia/Shanghai')).date()
+    current = year or today.year
     markets = ('cn', 'hk', 'us', 'jp', 'kr', 'tw')
     config = _load_holidays_json()
     result = {}
     for y in (current, current + 1):
         entries = config.get(str(y), {})
         verified = [m for m in markets if m in entries and entries[m].get('coverage') != 'partial']
-        result[str(y)] = {'verified': verified, 'pending': [m for m in markets if m not in verified]}
+        pending = [m for m in markets if m not in verified]
+        futures_pending = [m for m in ('hk_futures', 'us_futures', 'jp_futures')
+                           if m not in entries or entries[m].get('coverage') == 'partial']
+        result[str(y)] = {'verified': verified, 'pending': pending, 'futuresPending': futures_pending,
+                          'reviewDue': (y == current or today.month >= 10) and bool(pending or futures_pending)}
     return result
 
 
@@ -366,11 +368,14 @@ def ensure_market_calendar_seeded(year: int | None = None) -> None:
         for market, calendar in MARKET_CALENDARS.items():
             holidays = calendar["holidays"](year)
             half_days = calendar["half_days"](year)
-            entry = _load_holidays_json().get(str(year), {}).get(market.removesuffix('_futures'), {})
+            special = _half_days_for(market, year, 'specialSessions')
+            entries = _load_holidays_json().get(str(year), {})
+            entry = entries.get(market.removesuffix('_futures'), {})
+            session_entry = entries.get(market, {})
             current = start
             while current <= end:
                 day = current.strftime("%Y-%m-%d")
-                sessions = half_days.get(day) or calendar["sessions"]
+                sessions = special.get(day) or half_days.get(day) or calendar["sessions"]
                 if is_weekend(current):
                     status = "weekend"
                 elif day in holidays:
@@ -380,7 +385,11 @@ def ensure_market_calendar_seeded(year: int | None = None) -> None:
                 else:
                     status = "open"
                 source = str(calendar["source"])
-                if not entry or entry.get("coverage") == "partial":
+                if day in special:
+                    source = str(session_entry.get("sessionSourceUrl") or source)
+                elif status == 'half_day' and market.endswith('_futures'):
+                    source = str(session_entry.get('sourceUrl') or source)
+                elif not entry or entry.get("coverage") == "partial":
                     source = (entry.get("holidaySource", source) if status == "holiday"
                               else "weekday fallback; holiday calendar unverified")
                 rows.append((
@@ -470,21 +479,16 @@ def in_futures_sessions(market: str, local: datetime) -> bool:
     if not row:
         return False
     minutes = local.hour * 60 + local.minute
-    for start_raw, end_raw in row["sessions"]:
-        start = parse_hhmm(str(start_raw))
-        end = parse_hhmm(str(end_raw))
-        if start < end:
-            if row["status"] == "open" and start <= minutes < end:
+    if row["status"] in {"open", "half_day"}:
+        for start_raw, end_raw in row["sessions"]:
+            start, end = parse_hhmm(start_raw), parse_hhmm(end_raw)
+            if start <= minutes and (start > end or minutes < end):
                 return True
-            continue
-        if minutes >= start and row["status"] == "open":
-            return True
-        if minutes < end:
-            prev_day = (local - timedelta(days=1)).strftime("%Y-%m-%d")
-            prev_row = market_calendar_row(market, prev_day)
-            if prev_row and prev_row["status"] == "open":
-                return True
-    return False
+    # The overnight leg belongs to the session that opened on the previous date.
+    prev = market_calendar_row(market, (local - timedelta(days=1)).date().isoformat())
+    return bool(prev and prev["status"] in {"open", "half_day"} and any(
+        minutes < parse_hhmm(end) < parse_hhmm(start) for start, end in prev["sessions"]
+    ))
 
 
 def market_key_for_symbol(symbol: str) -> str | None:
@@ -577,11 +581,23 @@ def quote_date_is_usable(symbol: str, quote_date: str, now: datetime | None = No
     return quote_date == previous_trading_day(market, local)
 
 
-def us_futures_state(now: datetime) -> str:
-    local = now.astimezone(ZoneInfo("America/New_York"))
+def cme_close_minutes(local: datetime, symbol: str) -> int | None:
+    entry = _load_holidays_json().get(str(local.year), {}).get("us_futures", {})
+    close = entry.get("closeWithoutReopenCT", {}).get(local.date().isoformat(), {})
+    time = close.get("commodity" if symbol in {"hf_GC", "hf_SI", "hf_CL"} else "equity")
+    return parse_hhmm(time) if time else None
+
+
+def us_futures_state(now: datetime, symbol: str = "hf_NQ") -> str:
+    local = now.astimezone(ZoneInfo("America/Chicago"))
     minutes = local.hour * 60 + local.minute
-    maintenance_start = 17 * 60
-    maintenance_end = 18 * 60
+    if local.date().isoformat() in _holidays_for("us_futures", local.year):
+        return "holiday"
+    close = cme_close_minutes(local, symbol)
+    if close is not None and minutes >= close:
+        return "closed"
+    maintenance_start = 16 * 60
+    maintenance_end = 17 * 60
     if local.weekday() == 5:
         return "weekend"
     if local.weekday() == 6:
@@ -600,7 +616,7 @@ def market_state_for_symbol(symbol: str, now: datetime) -> dict[str, Any]:
     if market == "crypto":
         return {"symbol": symbol, "market": market, "state": "live", "source": "continuous crypto market", "lastTradingDay": None}
     if market == "us_futures":
-        return {"symbol": symbol, "market": market, "state": us_futures_state(now), "source": "CME Globex session rule", "lastTradingDay": None}
+        return {"symbol": symbol, "market": market, "state": us_futures_state(now, symbol), "source": "CME Globex session rule", "lastTradingDay": None}
 
     calendar = MARKET_CALENDARS[market]
     local = now.astimezone(ZoneInfo(str(calendar["timezone"])))
@@ -2224,10 +2240,12 @@ def latest_completed_trading_day(symbol: str, now: datetime | None = None) -> st
     market = market_key_for_symbol(symbol)
     current = now or datetime.now(ZoneInfo("Asia/Shanghai"))
     if market == "us_futures":
-        local = current.astimezone(ZoneInfo("America/New_York"))
+        local = current.astimezone(ZoneInfo("America/Chicago"))
         day = local.strftime("%Y-%m-%d")
         row = market_calendar_row("us", day)
-        if row and row["status"] in {"open", "half_day"} and local.hour * 60 + local.minute >= 17 * 60:
+        close = cme_close_minutes(local, symbol) or 16 * 60
+        if (day not in _holidays_for("us_futures", local.year) and row and row["status"] in {"open", "half_day"}
+                and local.hour * 60 + local.minute >= close):
             return day
         return previous_trading_day("us", local)
     if not market or market not in MARKET_CALENDARS:

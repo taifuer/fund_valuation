@@ -380,6 +380,18 @@ class AnnualCalculationTests(unittest.TestCase):
         result = annual_returns([point('2022-12-31'), point('2023-12-29', 120)], 2024, asset_id='BTC')
         self.assertIsNone(result[1]['return'])
 
+    def test_new_year_rollover_respects_exchange_holidays_and_local_month_boundaries(self):
+        by_id = {asset['id']: asset for asset in assets()}
+        now = datetime.fromisoformat('2027-01-01T02:00:00+08:00')
+        for symbol, last in [('KOSPI', '2026-12-30'), ('N225', '2026-12-30'), ('HSI', '2026-12-31')]:
+            self.assertEqual(len(completed_months([point(last)], by_id[symbol], now)), 1)
+        for symbol in ('INX', 'BTC'):
+            self.assertEqual(completed_months([point('2026-12-31')], by_id[symbol], now), [])
+        # Taiwan's last weekday in Dec 2027 is a market holiday.
+        now = datetime.fromisoformat('2028-01-01T10:00:00+08:00')
+        self.assertEqual(len(completed_months([point('2027-12-30')], by_id['TWSE'], now)), 1)
+        self.assertEqual(completed_months([point('2027-12-29')], by_id['TWSE'], now), [])
+
     def test_keeps_year_end_return_when_only_an_interior_month_is_missing(self):
         result = annual_returns([point("2024-12-31"), point("2025-12-31", 75)], 2025)
         self.assertEqual(result[0]["return"], -25)

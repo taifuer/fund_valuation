@@ -110,6 +110,19 @@ class HistoryRefreshTests(unittest.TestCase):
         current = datetime.fromisoformat('2026-09-20T01:00:00+08:00')
         self.assertEqual(expected_history_date('coinmetrics-crypto', 'BTC', current), '2026-09-18')
 
+    def test_archive_review_and_errors_are_not_latest_quote_failures(self):
+        with storage.get_conn() as conn:
+            conn.executemany('INSERT INTO market_history_backfill VALUES (?,?,?,?,?,?,?,?)', [
+                ('sina-cn', 'sh000001', '2020-01-02', 'review', 'url', 1, 234, 'insufficient overlap'),
+                ('sina-cn', 'sh000300', '2005-04-08', 'error', 'url', 2, 345, 'timeout'),
+            ])
+        with patch('backend.data_coverage.configured_market_return_items', return_value=['sina-cn:sh000001', 'sina-cn:sh000300']):
+            coverage = historical_data_coverage()
+        self.assertEqual(coverage['summary']['marketRefreshErrors'], 0)
+        self.assertEqual(coverage['summary']['archiveReviews'], 1)
+        self.assertEqual(coverage['summary']['archiveErrors'], 1)
+        self.assertEqual(coverage['markets'][0]['archive']['nextCheckAt'], 234)
+
     def test_archive_failure_preserves_prices_and_limits_checks_to_once_a_week(self):
         with storage.get_conn() as conn:
             conn.execute("INSERT INTO market_history VALUES ('yahoo-index','RUT','2026-09-15',2000,1)")

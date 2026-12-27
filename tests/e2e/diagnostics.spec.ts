@@ -4,11 +4,16 @@ test('authenticated history diagnostics remain readable and locally scrollable',
   await page.route('**/api/diagnostics/quotes**', route => route.fulfill({ json: {
     status: 'degraded', publicStatus: { status: 'ok' }, total: 1006, healthy: 1004, issueCount: 2,
     marketQuoteIssueCount: 0, holdingQuoteIssueCount: 2,
+    calendarCoverage: {
+      2027: { pending: ['kr'], futuresPending: ['hk_futures', 'us_futures', 'jp_futures'], reviewDue: true },
+    },
     issues: [{ symbol: 'gb_atai', scope: 'holding', state: 'live', quoteTime: '2026-09-19 09:30:10',
       source: 'upstream', reason: 'quote date 2026-09-19 before 2026-09-21' }],
     historyCoverage: {
-      summary: { marketsStale: 1, marketRefreshErrors: 1 },
+      summary: { marketsStale: 1, marketRefreshErrors: 1, archiveReviews: 1 },
       markets: [
+        { item: 'sina-cn:sh000688', name: '科创50', count: 300,
+          archive: { status: 'review', oldestDate: '2021-12-31', error: 'Insufficient daily overlap' } },
         { item: 'yahoo-index:RUT', name: '罗素2000', count: 100, endDate: '2026-09-15', expectedDate: '2026-09-18', stale: true,
           refresh: { error: 'History HTTP 429', lastSuccessAt: 0 } },
         { item: 'yahoo-index:SOX', name: '费城半导体', count: 100, endDate: '2026-09-18', expectedDate: '2026-09-18', stale: false,
@@ -20,6 +25,8 @@ test('authenticated history diagnostics remain readable and locally scrollable',
   await page.getByLabel('诊断令牌').fill('test-only');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await expect(page.getByRole('heading', { name: '行情历史更新' })).toBeVisible();
+  await expect(page.getByText('韩股、恒指期货、美国期货、日经期货')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: '待复核' })).toContainText('科创50');
   await expect(page.getByText('服务状态').locator('..')).toContainText('正常');
   await expect(page.getByText('行情状态').locator('..')).toContainText('部分异常');
   await expect(page.getByRole('row').filter({ hasText: 'gb_atai' })).toContainText('持仓/估值');

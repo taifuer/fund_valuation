@@ -2,10 +2,18 @@ interface PerformancePoint {
   returnSegment?: number;
 }
 
-export function selectYearToDate<T extends { date: string }>(points: T[]): T[] {
-  if (!points.length) return [];
-  const year = points[points.length - 1].date.slice(0, 4);
-  const first = points.findIndex(point => point.date.startsWith(year));
+export function beijingYear(now = Date.now()): string {
+  return String(new Date(now + 8 * 3600_000).getUTCFullYear());
+}
+
+// Cached summaries describe their last observation, not necessarily this calendar year.
+export function displayRange<T extends { endDate: string }>(key: string, range?: T): T | undefined {
+  return key === 'ytd' && !range?.endDate?.startsWith(beijingYear() + '-') ? undefined : range;
+}
+
+export function selectYearToDate<T extends { date: string }>(points: T[], year = beijingYear()): T[] {
+  const first = points.findIndex(point => point.date.startsWith(year + '-'));
+  if (first < 0) return [];
   return points.slice(Math.max(0, first - 1));
 }
 

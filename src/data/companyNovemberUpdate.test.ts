@@ -10,7 +10,6 @@ describe('November 2026 reviewed disclosures', () => {
   it.each([
     ['beone', 'FY2026 Q3', '2026-09-30', 1889.815, 418.675, 660.784],
     ['microsoft', 'FY2027 Q1', '2026-09-30', 92279, 45915, 9047],
-    ['alphabet', 'FY2026 Q3', '2026-09-30', 127577, 40576, 20640],
     ['amd', 'FY2026 Q3', '2026-09-26', 13377, 2832, 2803],
     ['intel', 'FY2026 Q3', '2026-09-26', 16513, 2522, 3490],
     ['qualcomm', 'FY2026 Q4', '2026-09-27', 10322, 1356, 2684],
@@ -18,7 +17,6 @@ describe('November 2026 reviewed disclosures', () => {
     ['lilly', 'FY2026 Q3', '2026-09-30', 24397, 8608, 4247],
     ['merck', 'FY2026 Q3', '2026-09-30', 18085, 5586, 4537],
     ['pfizer', 'FY2026 Q3', '2026-09-27', 16583, 3673, 3016],
-    ['amazon', 'FY2026 Q3', '2026-09-30', 201944, 28076, null],
     ['palantir', 'FY2026 Q3', '2026-09-30', 2313.411, 1084.845, 219.72],
     ['visa', 'FY2026 Q4', '2026-09-30', 12139, 7262, null],
     ['arm', 'FY2027 Q2', '2026-09-30', 1443, 201, 857],
@@ -52,7 +50,6 @@ describe('November 2026 reviewed disclosures', () => {
     ['tencent', 'FY2026 Q3', '2026-09-30', '2026-11-18', 207336, 59147, 32362, 119398],
     ['jd', 'FY2026 Q3', '2026-09-30', '2026-11-17', 309593, 5154, 7730, null],
     ['baidu', 'FY2026 Q3', '2026-09-30', '2026-11-16', 30807, 626, 4829, null],
-    ['nvidia', 'FY2027 Q3', '2026-10-25', '2026-11-17', 115844, 77520, 7454, null],
     ['appliedMaterials', 'FY2026 Q4', '2026-10-25', '2026-11-12', 10409, 3658, 1129, null],
     ['siemens', 'FY2026 Q4', '2026-09-30', '2026-11-12', 23683, 3895, 1915, 319000],
     ['smic', 'FY2026 Q3', '2026-09-30', '2026-11-12', 3190.038, 710.063, 258.378, null],
@@ -75,14 +72,17 @@ describe('November 2026 reviewed disclosures', () => {
   });
 
   it.each([
-    ['walmart', 'FY2027 Q3', '2026-10-31', 188835, 7770, null, '2026-11-19', '2026-11-30', 'wmt-20261031.htm'],
-    ['cisco', 'FY2027 Q1', '2026-10-24', 18517, 5598, 2423, '2026-11-12', '2026-11-17', 'csco-20261024.htm'],
-  ] as const)('links %s figures to the filed 10-Q without re-dating the announcement', (id, period, end, sales, profit, rd, first, filed, document) => {
+    ['alphabet', 'FY2026 Q3', '2026-09-30', 127577, 40576, 20640, '2026-10-28', '2026-10-29', 'goog-20260930.htm', 204757],
+    ['amazon', 'FY2026 Q3', '2026-09-30', 201944, 28076, null, '2026-10-29', '2026-10-30', 'amzn-20260930.htm', 1638000],
+    ['nvidia', 'FY2027 Q3', '2026-10-25', 115844, 77520, 7454, '2026-11-17', '2026-12-09', 'nvda-20261025.htm', null],
+    ['walmart', 'FY2027 Q3', '2026-10-31', 188835, 7770, null, '2026-11-19', '2026-11-30', 'wmt-20261031.htm', null],
+    ['cisco', 'FY2027 Q1', '2026-10-24', 18517, 5598, 2423, '2026-11-12', '2026-11-17', 'csco-20261024.htm', null],
+  ] as const)('links %s figures to the filed 10-Q without re-dating the announcement', (id, period, end, sales, profit, rd, first, filed, document, employees) => {
     const record = company(id);
     const rows = record.quarterly.filter(point => point.period === period);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ periodEnd: end, revenue: sales * 1e6, operatingProfit: profit * 1e6,
-      researchAndDevelopment: rd === null ? null : rd * 1e6, employees: null });
+      researchAndDevelopment: rd === null ? null : rd * 1e6, employees });
     const ref = resolveCompanyReportReference(record, rows[0]);
     expect(ref).toMatchObject({ exact: true, publishedAt: filed });
     expect(new URL(ref.sourceUrl).pathname.split('/').pop()).toBe(document);
@@ -165,7 +165,7 @@ describe('November 2026 reviewed disclosures', () => {
     expect(last(company('apple').annual).employees).toBe(167000);
     expect(last(company('qualcomm').annual).employees).toBe(57000);
     expect(last(company('visa').annual).employees).toBe(34800);
-    expect(last(company('appliedMaterials').annual).employees).toBeNull();
+    expect(last(company('appliedMaterials').annual).employees).toBe(41500);
     for (const id of ['apple', 'qualcomm', 'beone', 'novoNordisk', 'visa']) expect(last(company(id).quarterly).employees).toBeNull();
     expect(last(company('alphabet').quarterly).employees).toBe(204757);
     expect(last(company('amazon').quarterly).employees).toBe(1638000);

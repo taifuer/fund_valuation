@@ -17,12 +17,17 @@ export default defineCompany({
     "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828026073360/exhibit991q42026earningsre.htm"
   },
   "reportReferences": [{
+    "period": "FY2026",
+    "publishedAt": "2026-12-11",
+    "sourceLabel": "Applied Materials FY2026 · SEC 10-K",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828026078645/amat-20261025.htm"
+  }, {
     "period": "FY2026 Q4",
     "publishedAt": "2026-11-12",
     "sourceLabel": "Applied Materials FY2026 第四季度业绩",
     "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828026073360/exhibit991q42026earningsre.htm"
   }],
-  "employeeScope": "财年末全球员工（公司披露约数）",
+  "employeeScope": "财年末全球员工（公司披露约数，FY2026 为正式全职员工）",
   "moneyScale": MILLION,
   "researchAndDevelopment": {
     "annual": {
@@ -136,7 +141,8 @@ export default defineCompany({
       "FY2026",
       "2026-10-25",
       34446,
-      11087
+      11087,
+      41500
     ]
   ],
   "quarterly": [

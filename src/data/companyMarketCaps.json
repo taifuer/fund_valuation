@@ -8869,6 +8869,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/mu/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:50.999Z"
+    },
+    {
+      "periodEnd": "2026-12-03",
+      "value": 863798505624,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/mu/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-27T13:35:47.350Z"
     }
   ],
   "broadcom": [
@@ -9829,6 +9836,13 @@
       "currency": "USD",
       "sourceUrl": "https://stockanalysis.com/stocks/orcl/financials/ratios/?p=quarterly",
       "retrievedAt": "2026-10-12T12:58:57.696Z"
+    },
+    {
+      "periodEnd": "2026-11-30",
+      "value": 344319676600,
+      "currency": "USD",
+      "sourceUrl": "https://stockanalysis.com/stocks/orcl/financials/ratios/?p=quarterly",
+      "retrievedAt": "2026-12-27T13:35:35.993Z"
     }
   ],
   "palantir": [

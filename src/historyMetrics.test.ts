@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatReturn, returnTone, selectYearToDate, intervalMetrics, historyCutoff, dailyHistoryCovered } from './historyMetrics';
+import { describe, expect, it, vi } from 'vitest';
+import { beijingYear, displayRange, formatReturn, returnTone, selectYearToDate, intervalMetrics, historyCutoff, dailyHistoryCovered } from './historyMetrics';
 
 describe('history performance metrics', () => {
   it('uses a neutral, unsigned zero at display precision without treating missing data as zero', () => {
@@ -15,8 +15,25 @@ describe('history performance metrics', () => {
   it('includes January 1 when traded and falls back to inception', () => {
     for (const first of ['2026-01-01', '2026-01-05']) {
       const rows = ['2025-12-30', '2025-12-31', first, '2026-12-11'].map(date => ({date}));
-      expect(selectYearToDate(rows)).toEqual(rows.slice(1));
-      expect(selectYearToDate(rows.slice(2))).toEqual(rows.slice(2));
+      expect(selectYearToDate(rows, '2026')).toEqual(rows.slice(1));
+      expect(selectYearToDate(rows.slice(2), '2026')).toEqual(rows.slice(2));
+    }
+  });
+  it('does not relabel the previous year while waiting for the first published close or NAV', () => {
+    const cutoff = Date.parse('2027-01-01T00:00:00+08:00');
+    expect(beijingYear(cutoff - 1)).toBe('2026');
+    vi.setSystemTime(cutoff);
+    try {
+      const old = { endDate: '2026-12-31', returnPercent: 12 };
+      const rows = [{ date: '2025-12-31' }, { date: old.endDate }];
+      expect(displayRange('ytd', old)).toBeUndefined();
+      expect(displayRange('1y', old)).toEqual(old);
+      expect(selectYearToDate(rows)).toEqual([]);
+      const first = { date: '2027-01-04' };
+      expect(selectYearToDate([...rows, first])).toEqual([rows[1], first]);
+      expect(displayRange('ytd', { endDate: first.date, returnPercent: 0 })?.returnPercent).toBe(0);
+    } finally {
+      vi.useRealTimers();
     }
   });
   it('uses five calendar years, including leap days, consistently with the summaries', () => {

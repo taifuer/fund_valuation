@@ -91,6 +91,7 @@ const {
   POLL_INTERVAL_LIVE_MS,
   pickPollInterval,
   getMarketState,
+  quoteIsAfterNavClose,
 } = await importTsModule('../src/marketHours.ts', 'marketHours', {
   "from '../config/holidays.json';": `from '${pathToFileURL(holidaysPath).href}';`,
 });
@@ -106,6 +107,9 @@ assert.equal(POLL_INTERVAL_CLOSED_MS, 15 * 60_000);
 assert.equal(POLL_INTERVAL_FUTURES_MS, 2 * 60_000);
 assert.equal(getMarketState('b_TWSE', new Date('2026-12-25T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('hkHSI', new Date('2027-02-05T13:00:00+08:00')), 'closed');
+assert.equal(quoteIsAfterNavClose('gb_aapl', '2026-12-25 02:00:00', '2026-12-24'), false);
+assert.equal(quoteIsAfterNavClose('gb_aapl', '2026-12-25 02:01:00', '2026-12-24'), true);
+assert.equal(quoteIsAfterNavClose('hk00700', '2026-12-31 12:11:00', '2026-12-31'), true);
 assert.equal(getMarketState('b_TWSE', new Date('2027-02-03T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('b_KOSPI', new Date('2027-01-01T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('sh000001', new Date('2027-02-12T10:00:00+08:00')), 'holiday');
@@ -114,6 +118,18 @@ assert.equal(getMarketState('sh000001', new Date('2027-02-15T10:00:00+08:00')), 
 assert.equal(getMarketState('b_KOSPI', new Date('2027-07-19T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('b_KOSPI', new Date('2027-12-31T10:00:00+08:00')), 'holiday');
 assert.equal(getMarketState('hf_NK', new Date('2027-01-01T23:30:00+08:00')), 'holiday');
+for (const [symbol, stamp, expected] of [
+  ['hf_HSI', '2026-12-31T02:59', 'live'], ['hf_HSI', '2026-12-31T12:29', 'live'],
+  ['hf_HSI', '2026-12-31T12:30', 'closed'], ['hf_HSI', '2026-12-31T21:00', 'closed'],
+  ['hf_HSI', '2027-01-01T01:00', 'holiday'], ['hf_HSI', '2027-02-05T14:00', 'closed'],
+  ['b_KOSPI', '2027-01-04T08:59', 'closed'], ['kr005930', '2027-01-04T09:00', 'live'],
+  ['b_KOSPI', '2027-01-05T08:00', 'live'], ['hf_YM', '2026-12-25T02:30', 'closed'],
+  ['hf_GC', '2026-12-25T02:30', 'live'], ['hf_CL', '2026-12-25T02:45', 'closed'],
+  ['hf_ES', '2027-01-01T05:59', 'live'], ['hf_ES', '2027-01-01T07:00', 'closed'],
+  ['hf_NQ', '2027-01-01T15:00', 'holiday'], ['hf_SI', '2027-01-01T15:00', 'holiday'],
+  ['hf_NQ', '2027-01-04T06:59', 'closed'], ['hf_NQ', '2027-01-04T07:00', 'live'],
+  ['fx_sbtcusd', '2027-01-01T15:00', 'live'],
+]) assert.equal(getMarketState(symbol, new Date(stamp + ':00+08:00')), expected, symbol + ' ' + stamp);
 
 {
   const documentListeners = new Map();

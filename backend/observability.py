@@ -94,7 +94,7 @@ def run_task(name: str, callback, *args, **kwargs):
         result = callback(*args, **kwargs)
         if isinstance(result, dict):
             errors = result.get("errors") or []
-            failed = int(result.get("failed") or 0)
+            failed = int(result.get("failed") or len(errors))
             if errors or failed:
                 state["error"] = f"failed={failed}; " + "; ".join(map(str, errors[:5]))
         elif isinstance(result, list) and result:

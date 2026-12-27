@@ -42,7 +42,9 @@ npm run backend:backfill -- --skip-fx
 
 普通行情读取也不联系上游或写日历、汇率历史。日经和台湾指数的来源替换在采集时完成；回退行情保留原采集时间。交易日历在启动及跨年时写入。每年第四季度按交易所公告复核下一年；仅确认部分日期的市场仍列为待核验，不能把工作日推断当作全年官方日历。
 
-2027 年 A 股按[国务院放假通知](https://www.gov.cn/zhengce/content/202611/content_7085101.htm)设置暂定休市日，周末补班不开市，待[上交所年度公告](https://www.sse.com.cn/disclosure/dealinstruc/closed/)核对。韩国按[韩国交易所规则](https://regulation.krx.co.kr/contents/RGL/03/03010100/RGL03010100T1.jsp)和[韩国央行假日表](https://www.bok.or.kr/eng/main/contents.do?menuNo=400373)补充公众假日、替代假日及年末休市。两地仍标为 `partial`，不预设尚未核实的临时休市或特殊开盘时间。正式公告发布后核对 `config/holidays.json` 中的日期、特殊时段和来源，再解除待核验状态。
+2027 年 A 股已按[上交所年度公告](https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml)核对，周末补班不开市。韩国按[韩国交易所公告](https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm)处理 2026 年末休市和 2027 年首日延迟开盘（1 月 4 日北京时间 09:00 开市，收盘不变），全年仍标为部分核验。
+
+期货独立核查：[港交所](https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/HKFE/2026/MO_DT_247_26_c.pdf)指定半日市不再开夜盘，凌晨交易归属于前一日的夜盘。美国期货按[芝商所交易时段](https://www.cmegroup.com/trading-hours)及[年末品种安排](https://lpfutures.com/christmas-new-year-2026-futures-trading-hours/)区分股指和金属、能源，配置使用芝加哥时间。已录入的特殊安排不代表全年核验完成。
 
 长期走势另存完整月份的月末收盘，不替代现有日线，当月不纳入。首次可串行补齐台湾历史月份，并核验更早的FRED/Yahoo档案，随后由 worker 小批维护；无需新增服务：
 
@@ -163,6 +165,7 @@ SQLite 清理按批次提交，压缩在写事务之外完成，写回前检查�
 
 - 日线维护在独立 worker 的维护队列里逐个完成抓取与入库，不再启动线程后立即报成功。`market_history_sync` 保存各标的检查结果、入库行数、最近成功与下次重试时间；HTTP 200 返回旧数据仍记为未追平。诊断页对照各市场最近已完成交易日显示截止日期，不影响公开页面加载。
 - 来源晚更新时30分钟后复查；请求或解析连续失败从30分钟逐次退避，最长6小时。重启后继续遵守退避时间，跳过重试不抹除尚未解决的错误。旧历史始终保留。
+- 早期日线回补不影响最新行情的状态。诊断页单列回补失败、待复核标的与下次检查时间；如需手动复查一个来源，见[长期历史](./LONG_TERM_HISTORY.md)。跨年后，“今年”只展示当年已有收盘价或已公布净值的区间，不沿用上年的全年收益。
 - `/api/fundnav` 优先返回已入库的官方净值；自动预热只读 SQLite，不再批量轮询 `fundgz`。官方净值仍由原有定时任务更新，新基金无本地记录时保留显式查询，普通页面请求不补抓历史。
 
 [估值质量说明](VALUATION_QUALITY.md) 记录持仓识别、价格防护和内部观察口径。

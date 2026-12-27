@@ -30,6 +30,13 @@ describe('SEC earnings announcements', () => {
     expect(result?.source).toBe(source.replace('adbe8k.htm', 'ex991.htm'));
   });
 
+  it('does not treat acquisition safe-harbor text in a 6-K exhibit as earnings', async () => {
+    const result = await probeSecAnnouncement(source, async url => url === source
+      ? '<a href="ex991.htm">99.1</a>'
+      : '<h1>Acquisition</h1><p>its future business development, results of operations and financial condition;</p>');
+    expect(result).toBeUndefined();
+  });
+
   it('propagates source failures rather than reporting that no updates exist', async () => {
     await expect(probeSecAnnouncement(source, async () => { throw new Error('HTTP 403'); }))
       .rejects.toThrow('HTTP 403');

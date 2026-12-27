@@ -162,7 +162,8 @@ export function extractReportCandidates(body: string, baseUrl: string, periods: 
 async function probeInvestorRelations(
   company: CompanyFundamentals,
   freshness: CompanyReportFreshness,
-  fetchImpl: FetchLike = fetch,
+  fetchImpl: FetchLike,
+  expectedPeriod: string | undefined,
 ): Promise<CompanyReleaseProbe> {
   const common = {
     company: company.name,
@@ -200,12 +201,12 @@ async function probeInvestorRelations(
       ? await readReportText(response)
       : '';
     const periods = [...new Set([...company.annual, ...company.halfYear, ...company.quarterly].map(point => point.period))];
-    if (freshness.expectedPeriod) periods.push(freshness.expectedPeriod);
+    if (expectedPeriod) periods.push(expectedPeriod);
     const candidateLinks = extractReportCandidates(body, company.sourceUrl, periods);
-    if (candidateLinks.some(link => link.period === freshness.expectedPeriod)) {
+    if (candidateLinks.some(link => link.period === expectedPeriod)) {
       return { ...common, status: '命中报告候选', candidateLinks };
     }
-    if (freshness.status === 'review' || sourceMentionsExpectedPeriod(body, freshness.expectedPeriod)) {
+    if (freshness.status === 'review' || sourceMentionsExpectedPeriod(body, expectedPeriod)) {
       return { ...common, status: '需要人工核查', candidateLinks };
     }
     return { ...common, status: '来源可用', candidateLinks };
@@ -247,7 +248,10 @@ export async function probeCompanyReleaseSource(
   fetchImpl: FetchLike = fetch,
   asOf = new Date().toISOString().slice(0, 10),
 ): Promise<CompanyReleaseProbe> {
-  const primary = await probeInvestorRelations(company, freshness, fetchImpl);
+  // Investor pages often link to the calendar or outlook before a reporting period ends.
+  const expectedPeriod = freshness.expectedPeriodEnd && freshness.expectedPeriodEnd > asOf
+    ? undefined : freshness.expectedPeriod;
+  const primary = await probeInvestorRelations(company, freshness, fetchImpl, expectedPeriod);
   const listing = CNINFO_LISTINGS[company.id];
   if (!listing || primary.status === '命中报告候选') return primary;
   const source = 'https://www.cninfo.com.cn/new/hisAnnouncement/query';
@@ -277,9 +281,9 @@ export async function probeCompanyReleaseSource(
     }
     const periods = [...new Set([...company.annual, ...company.halfYear, ...company.quarterly]
       .map(point => point.period))];
-    if (freshness.expectedPeriod) periods.push(freshness.expectedPeriod);
+    if (expectedPeriod) periods.push(expectedPeriod);
     const candidateLinks = cninfoReportCandidates(payload.announcements ?? [], listing.code, periods, asOf);
-    const status = candidateLinks.some(link => link.period === freshness.expectedPeriod)
+    const status = candidateLinks.some(link => link.period === expectedPeriod)
       ? '命中报告候选' : payload.hasMore || freshness.status === 'review' ? '需要人工核查' : '来源可用';
     return { ...primary, provider: '巨潮资讯', source, status, candidateLinks, error: undefined };
   } catch (error) {

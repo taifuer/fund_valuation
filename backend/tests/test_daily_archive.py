@@ -57,16 +57,44 @@ class DailyArchiveTests(unittest.TestCase):
     def test_bad_payload_and_conflicting_overlap_preserve_history_and_back_off(self):
         bads = [b'<html>error</html>', payload([('2021-01-04', 90), ('2022-04-13', 200),
                 *self.rows[1:]]).encode(), payload([('2021-01-04', 90)]).encode()]
-        for body in bads:
+        for index, body in enumerate(bads):
             with storage.get_conn() as conn:
                 conn.execute('DELETE FROM market_history_backfill')
             with patch.object(server, 'fetch_upstream', return_value=(200, '', body)):
                 result = daily_archive.refresh()
-            self.assertEqual(len(result['errors']), 1)
+            self.assertEqual(len(result['errors']), int(index == 0))
+            self.assertEqual(len(result['review']), int(index != 0))
             self.assertEqual(result['inserted'], 0)
             with patch.object(server, 'fetch_upstream', side_effect=AssertionError('backoff ignored')):
                 self.assertEqual(daily_archive.refresh()['checked'], 0)
         self.assertEqual(len(server.read_market_history_from_db('sina-cn', 'sh000001')), 3)
+
+    def test_review_retries_revalidate_without_overwriting_existing_closes(self):
+        with patch.object(server, 'fetch_upstream', return_value=(200, '', payload(self.rows[:2]).encode())):
+            self.assertIn('Insufficient daily overlap', daily_archive.refresh()['review'][0])
+        with storage.get_conn() as conn:
+            state = conn.execute('SELECT status,next_check_at-checked_at FROM market_history_backfill').fetchone()
+        self.assertEqual(state, ('review', 30 * 86400 * 1000))
+        text = payload([('2021-01-04', 90), *self.rows]).encode()
+        with patch.object(server, 'fetch_upstream', return_value=(200, '', text)) as fetch:
+            self.assertEqual(daily_archive.refresh(retry_failed=True)['inserted'], 1)
+        self.assertTrue(fetch.call_args.kwargs['force_refresh'])
+
+    def test_persisted_backoff_caps_repeated_timeouts_and_resets_on_new_window(self):
+        with patch.object(server, 'fetch_upstream', side_effect=TimeoutError('timeout')):
+            for attempt, hours in enumerate((6, 12, 24, 48, 48, 6)):
+                result = daily_archive.refresh(retry_failed=True)
+                self.assertEqual(len(result['errors']), 1)
+                with storage.get_conn() as conn:
+                    delay, = conn.execute('SELECT next_check_at-checked_at FROM market_history_backfill').fetchone()
+                    self.assertEqual(delay, hours * 3600 * 1000)
+                    if attempt == 4:
+                        conn.execute("INSERT INTO market_history VALUES ('sina-cn','sh000001','2021-01-04',90,1)")
+
+    def test_december_archive_request_leaves_room_to_verify_overlap_across_new_year(self):
+        for source, symbol in [('sina-cn', 'sh000688'), ('sina-us', '.IXIC')]:
+            _, _, start, end = daily_archive.archive_request(source, symbol, '2021-12-31')
+            self.assertEqual((start, end), ('2020-01-01', '2022-01-21'))
 
     def test_source_boundary_is_not_reported_as_complete_or_repeated_on_each_tick(self):
         with patch.object(server, 'fetch_upstream', return_value=(200, '', payload(self.rows).encode())):

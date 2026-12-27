@@ -31,7 +31,8 @@ export function parseSecAnnouncement(body: string, sourceUrl: string) {
     if ('childNodes' in node) node.childNodes.forEach(walk);
   }
   walk(document);
-  const earnings = /results of operations and financial condition/i.test(text)
+  // The same phrase occurs in safe-harbor boilerplate on unrelated 6-K exhibits.
+  const earnings = /\bitem\s+2\.02\b[\s.:\-–—]*results of operations and financial condition/i.test(text)
     || /(?:condensed\s+)?consolidated\s+statements?\s+of\s+(?:income|operations|profit|earnings)/i.test(text)
     || /(?:reported|reports|announced)\s+(?:its\s+)?(?:financial\s+)?results\s+for\s+(?:the\s+)?(?:first|second|third|fourth|fiscal|quarter|year)/i.test(text);
   return { earnings, links: [...new Set(links)].slice(0, 2) };

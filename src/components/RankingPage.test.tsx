@@ -86,6 +86,7 @@ describe('recent row history dialogs', () => {
   });
 
   it('keeps filters and sort, matches the selected range and excludes observations after its cutoff', async () => {
+    vi.setSystemTime(new Date('2026-09-16T10:00:00+08:00'));
     window.history.replaceState({}, '', '/returns?range=ytd&sort=drawdown&order=asc');
     vi.mocked(fetchMarketReturnSummaries).mockResolvedValue(new Map([
       ['sina-cn:sz399001', { ...marketSummary('sz399001'), ranges: {

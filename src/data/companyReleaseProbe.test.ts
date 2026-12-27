@@ -85,6 +85,15 @@ describe('non-US company release checks', () => {
       .resolves.toMatchObject({ status: '来源异常', error: 'HTTP 404' });
   });
 
+  it('excludes references to unfinished quarters even on a results page', async () => {
+    const result = await probeCompanyReleaseSource(sampleCompany, {
+      ...freshness, status: 'current',
+    }, async () => new Response('<a href="/q2-2026-results.pdf">Q2 2026 results</a>', {
+      headers: { 'content-type': 'text/html' },
+    }), '2026-06-29');
+    expect(result).toMatchObject({ status: '来源可用', expected: 'FY2026 Q2 · 2026-06-30', candidateLinks: [] });
+  });
+
   it.each([
     '<h2>Second Quarter 2026 Results</h2>',
     '<a href="/q2-2026-earnings-invitation.pdf">Q2 2026 Earnings Conference Invitation</a>',

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import type { QuoteData, IndexConfig, MarketReturnSummary, MarketStateData } from '../types';
 import { marketLocalDate } from '../marketHours';
-import { formatReturn, returnTone } from '../historyMetrics';
+import { displayRange, formatReturn, returnTone } from '../historyMetrics';
 import { INDICES, MARKET_ASSETS, ETF_ASSETS } from '../constants';
 import { fetchMarketReturnSummaries } from '../api';
 import {
@@ -160,7 +160,7 @@ function Card({
       <div className={styles.cardMeta}>
         {ytdReturn && (
           <span className={styles.ytdReturn}>
-            今年 {formatReturn(ytdReturn.returnPercent)}
+            今年 {formatReturn(displayRange('ytd', ytdReturn)?.returnPercent ?? null)}
           </span>
         )}
         <span className={`${styles.quoteDate} ${displayTime.estimated ? styles.quoteDateEstimated : ''}`}

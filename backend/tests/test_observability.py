@@ -24,10 +24,12 @@ class ObservabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(storage, 'DB_PATH', Path(directory) / 'test.db'):
             storage.migrate_database(storage.DB_PATH)
             run_task('history', lambda: {'failed': 2, 'errors': ['unavailable']})
+            run_task('archive', lambda: {'errors': ['timeout']})
             run_task('quotes', lambda: None)
             records = {row['name']: row for row in worker_task_snapshot()}
             self.assertEqual(records['history']['lastSuccessAt'], 0)
             self.assertIn('failed=2', records['history']['error'])
+            self.assertIn('failed=1', records['archive']['error'])
             self.assertGreater(records['quotes']['lastSuccessAt'], 0)
             with self.assertRaises(ValueError):
                 run_task('history', lambda: (_ for _ in ()).throw(ValueError('bad input')))

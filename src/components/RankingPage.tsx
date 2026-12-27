@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { formatReturn, returnTone } from '../historyMetrics';
+import { displayRange, formatReturn, returnTone } from '../historyMetrics';
 import { fetchMarketReturnSummaries } from '../api';
 import { MARKET_ASSETS, RANKING_ETFS, RANKING_INDEX_ETFS, RANKING_INDICES, RANKING_SECTOR_ETFS } from '../constants';
 import { getMarketState, marketLocalDate } from '../marketHours';
@@ -144,7 +144,7 @@ function makeMarketItems(
     const state = marketStates.get(item.sinaSymbol)?.state ?? getMarketState(item.sinaSymbol);
     const summary = item.history ? marketReturns.get(marketReturnKey(item)) : undefined;
     const latestReturn = summary?.latest;
-    const rangeReturn = range === 'today' ? null : summary?.ranges?.[range as FundReturnRangeKey];
+    const rangeReturn = range === 'today' ? null : displayRange(range, summary?.ranges?.[range as FundReturnRangeKey]);
     const useLatestCloseReturn = range === 'today'
       && latestReturn != null
       && shouldUseLatestCloseReturn(item, quote, state);
@@ -195,7 +195,7 @@ function makeFundItems(
 ): RankingItem[] {
   return funds.map((estimate) => {
     const officialNAV = estimate.officialNAV;
-    const rangeReturn = range === 'today' ? null : estimate.rangeReturns?.ranges?.[range as FundReturnRangeKey];
+    const rangeReturn = range === 'today' ? null : displayRange(range, estimate.rangeReturns?.ranges?.[range as FundReturnRangeKey]);
     return {
       id: `fund:${estimate.fund.code}`,
       name: estimate.fund.name,

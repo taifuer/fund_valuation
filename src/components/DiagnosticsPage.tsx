@@ -3,6 +3,10 @@ import { fetchQuoteDiagnostics } from '../api';
 import styles from './DiagnosticsPage.module.css';
 
 const TOKEN_KEY = 'fund_valuation:diagnostics_token';
+const MARKET_NAMES: Record<string, string> = {
+  cn: 'A 股', hk: '港股', us: '美股', jp: '日股', kr: '韩股', tw: '台股',
+  hk_futures: '恒指期货', us_futures: '美国期货', jp_futures: '日经期货',
+};
 
 function readToken() {
   try {
@@ -50,7 +54,9 @@ export default function DiagnosticsPage() {
   const checkedAt = Number(health?.updatedAt);
   const requestRoutes = (requestMetrics?.routes ?? []) as Array<Record<string, unknown>>;
   const workerTasks = (payload?.workerTasks ?? []) as Array<Record<string, unknown>>;
-  const calendars = payload?.calendarCoverage as Record<string, {pending?: string[]}> | undefined;
+  const calendars = payload?.calendarCoverage as Record<string, {
+    pending?: string[]; futuresPending?: string[]; reviewDue?: boolean;
+  }> | undefined;
   const historyCoverage = payload?.historyCoverage as Record<string, unknown> | undefined;
   const coverageSummary = historyCoverage?.summary as Record<string, unknown> | undefined;
   const coverageFunds = Array.isArray(historyCoverage?.funds)
@@ -59,6 +65,11 @@ export default function DiagnosticsPage() {
   const coverageMarkets = Array.isArray(historyCoverage?.markets)
     ? historyCoverage.markets as Array<Record<string, unknown>>
     : [];
+  const archiveIssues = coverageMarkets.flatMap(market => {
+    const archive = market.archive as Record<string, unknown> | undefined;
+    if (!archive || (archive.status !== 'review' && archive.status !== 'error')) return [];
+    return [{ archive, name: String(market.name || market.item), key: String(market.item) }];
+  });
   const issues = Array.isArray(payload?.issues) ? payload.issues as Array<Record<string, unknown>> : [];
 
   return (
@@ -105,10 +116,17 @@ export default function DiagnosticsPage() {
             <div><span>历史未追平</span><strong>{numberValue(coverageSummary ?? null, 'marketsStale')}</strong></div>
             <div><span>历史更新失败</span><strong>{numberValue(coverageSummary ?? null, 'marketRefreshErrors')}</strong></div>
             <div><span>汇率缺失</span><strong>{numberValue(coverageSummary ?? null, 'fxCurrenciesMissing')}</strong></div>
-            {Object.entries(calendars ?? {}).map(([year, calendar]) =>
-              <div key={year}><span>{year} 年交易日历待核实</span>
-                <strong>{calendar.pending?.length ? calendar.pending.map(market => market.toUpperCase()).join('、') : '无'}</strong>
-              </div>)}
+            <div><span>回补复核 / 失败</span>
+              <strong>{numberValue(coverageSummary ?? null, 'archiveReviews')} / {numberValue(coverageSummary ?? null, 'archiveErrors')}</strong>
+            </div>
+            {Object.entries(calendars ?? {}).map(([year, calendar]) => {
+              if (calendar.reviewDue === false) return null;
+              const pending = [...(calendar.pending ?? []), ...(calendar.futuresPending ?? [])];
+              if (!pending.length) return null;
+              return <div key={year} className={styles.calendar}><span>{year} 年交易日历待核实</span>
+                <strong>{pending.map(market => MARKET_NAMES[market] ?? market).join('、')}</strong>
+              </div>;
+            })}
           </section>
           <section className={styles.panel}>
             <h3>接口耗时 · 当前进程最近 256 次请求</h3>
@@ -172,6 +190,22 @@ export default function DiagnosticsPage() {
               </table></div>
             )}
           </section>
+          {archiveIssues.length > 0 && (
+            <section className={styles.panel}>
+              <h3>早期日线回补</h3>
+              <div className={styles.tableWrap}><table>
+                <thead><tr><th>名称</th><th>已有起点</th><th>状态</th><th>下次检查 · 北京时间</th><th>原因</th></tr></thead>
+                <tbody>{archiveIssues.map(({ key, name, archive }) => (
+                  <tr key={key}>
+                    <td>{name}</td><td>{String(archive.oldestDate || '--')}</td>
+                    <td>{archive.status === 'review' ? '待复核' : '等待重试'}</td>
+                    <td>{archive.nextCheckAt ? new Date(Number(archive.nextCheckAt)).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '--'}</td>
+                    <td>{String(archive.error || '--')}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            </section>
+          )}
           <section className={styles.panel}>
             <h3>历史数据覆盖</h3>
             {coverageFunds.length === 0 ? <div className={styles.empty}>暂无覆盖度数据</div> : (

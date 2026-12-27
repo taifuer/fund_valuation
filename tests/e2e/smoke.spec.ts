@@ -434,6 +434,7 @@ test('old risk links open recent performance with return and value before risk m
 });
 
 test('legacy risk links preserve largest drawdown sorting and reset it for latest quotes', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-08-01T10:00:00+08:00'));
   await page.route('**/api/marketreturns?*', async (route) => {
     const range = (returnPercent: number, maxDrawdownPercent: number) => ({
       label: '今年',
@@ -462,6 +463,12 @@ test('legacy risk links preserve largest drawdown sorting and reset it for lates
           symbol: 'sh000300',
           ranges: { ytd: range(6, -8) },
         },
+        // A previous-year snapshot must not outrank current-year observations.
+        'sina-cn:sz399001': {
+          source: 'sina-cn',
+          symbol: 'sz399001',
+          ranges: { ytd: { ...range(30, -25), startDate: '2024-12-31', endDate: '2025-12-31' } },
+        },
       },
     });
   });
@@ -473,6 +480,7 @@ test('legacy risk links preserve largest drawdown sorting and reset it for lates
     .map((value) => Math.abs(Number.parseFloat(value)))
     .filter(Number.isFinite);
   expect(drawdowns).toEqual([12, 8, 5]);
+  await expect(page.locator('table tbody')).not.toContainText('+30.00%');
   await chooseRecentRange(page, 'today', '最新');
   await expect(page.getByRole('button', { name: '涨跌幅 ↓', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader')).toHaveCount(7);

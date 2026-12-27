@@ -18,6 +18,12 @@ export default defineCompany({
   },
   "reportReferences": [
     {
+      "period": "FY2026",
+      "publishedAt": "2026-12-16",
+      "sourceLabel": "Broadcom FY2026 · SEC 10-K",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm"
+    },
+    {
       "period": "FY2026 Q3",
       "publishedAt": "2026-09-10",
       "sourceLabel": "Broadcom FY2026 Q3 · SEC 10-Q",
@@ -146,7 +152,8 @@ export default defineCompany({
       "FY2026",
       "2026-11-01",
       106531,
-      54742
+      54742,
+      31000
     ]
   ],
   "quarterly": [

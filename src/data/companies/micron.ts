@@ -11,12 +11,22 @@ export default defineCompany({
   "sourceName": "Micron Investor Relations",
   "sourceUrl": "https://investors.micron.com/quarterly-results",
   "latestReport": {
+    "period": "FY2027 Q1",
+    "publishedAt": "2026-12-17",
+    "sourceLabel": "Micron FY2027 Q1 业绩公告",
+    "sourceUrl": "https://investors.micron.com/news/press-release/2026/Micron-Technology-Inc--Reports-Record-Results-for-the-First-Quarter-of-Fiscal-2027/"
+  },
+  "reportReferences": [{
+    "period": "FY2027 Q1",
+    "publishedAt": "2026-12-18",
+    "sourceLabel": "Micron FY2027 Q1 · SEC 10-Q",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000044/mu-20261203.htm"
+  }, {
     "period": "FY2026 Q4",
     "publishedAt": "2026-10-09",
     "sourceLabel": "Micron FY2026 Form 10-K（含 Q4）",
     "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm"
-  },
-  "reportReferences": [{
+  }, {
     "period": "FY2026",
     "publishedAt": "2026-10-09",
     "sourceLabel": "Micron FY2026 Form 10-K",
@@ -72,7 +82,8 @@ export default defineCompany({
       "FY2026 Q1": 1171,
       "FY2026 Q2": 1250,
       "FY2026 Q3": 1316,
-      "FY2026 Q4": 1913
+      "FY2026 Q4": 1913,
+      "FY2027 Q1": 1855
     }
   },
   "annual": [
@@ -356,6 +367,12 @@ export default defineCompany({
       "2026-09-03",
       54229,
       43751
+    ],
+    [
+      "FY2027 Q1",
+      "2026-12-03",
+      63613,
+      52763
     ]
   ]
 });

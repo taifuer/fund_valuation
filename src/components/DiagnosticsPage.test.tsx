@@ -37,6 +37,31 @@ describe('DiagnosticsPage history freshness', () => {
     expect(fetchQuoteDiagnostics).toHaveBeenCalledWith('test-token');
   });
 
+  it('separates archive reviews from current quotes and defers next-year calendar notices', async () => {
+    vi.mocked(fetchQuoteDiagnostics).mockResolvedValue({
+      calendarCoverage: {
+        2026: { pending: [], futuresPending: ['us_futures', 'hk_futures'], reviewDue: true },
+        2027: { pending: ['kr'], reviewDue: false },
+      },
+      historyCoverage: {
+        summary: { archiveReviews: 1, archiveErrors: 1 },
+        markets: [
+          { item: 'A', name: '科创50', count: 10, archive: { status: 'review', error: 'Insufficient daily overlap' } },
+          { item: 'B', name: '日经225', count: 15, archive: { status: 'error', error: 'timeout' } },
+        ],
+      },
+    });
+    render(<DiagnosticsPage />);
+    fireEvent.change(screen.getByLabelText('诊断令牌'), { target: { value: 'test-token' } });
+    fireEvent.click(screen.getByRole('button', { name: '查询' }));
+    expect(await screen.findByText('美国期货、恒指期货')).toBeInTheDocument();
+    expect(screen.queryByText('2027 年交易日历待核实')).toBeNull();
+    expect(screen.getByText('回补复核 / 失败').parentElement).toHaveTextContent('1 / 1');
+    expect(screen.getAllByText('已追平')).toHaveLength(2);
+    expect(screen.getByText('待复核').closest('tr')).toHaveTextContent('科创50');
+    expect(screen.getByText('等待重试').closest('tr')).toHaveTextContent('日经225');
+  });
+
   it('keeps holding failures visible even when public service health is normal', async () => {
     vi.mocked(fetchQuoteDiagnostics).mockResolvedValue({
       status: 'degraded', publicStatus: { status: 'ok' }, total: 1006, healthy: 1004,

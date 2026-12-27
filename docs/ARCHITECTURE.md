@@ -101,4 +101,4 @@ Web 响应缓存按进程维护，限制为 512 项/16 MiB，写入时清理过�
 
 ## 日历覆盖
 
-`config/holidays.json` 由前后端共用。2027 年已核验的现金市场日历来自 [NYSE](https://www.nyse.com/trade/hours-calendars) 和 [JPX](https://www.jpx.co.jp/english/corporate/about-jpx/calendar/index.html)。其他市场没有录入经核验的下一年安排前，诊断接口 `calendarCoverage` 会列入 `pending`，数据库来源标记为未核验的工作日兜底。不得把周末规则当成完整交易所日历；期货节假日交易安排仍需按合约单独核实。
+`config/holidays.json` 由前后端共用。休市日、半日市和特别交易时段分开配置，夜盘跨日时检查开盘当日的时段。诊断接口 `calendarCoverage` 分开返回现货 `pending` 与期货 `futuresPending`；当年有缺口时提示，下一年从第四季度开始提示。补录部分日期不能解除整年待核验状态，具体来源和核对范围见[运维说明](./OPERATIONS.md)。

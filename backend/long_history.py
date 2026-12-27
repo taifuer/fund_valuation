@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from .config import load_universe
+from .config import load_holiday_years, load_universe
 from .storage import get_conn
 
 SNAPSHOT_PREFIX = "long-history:"
@@ -114,12 +114,7 @@ def completed_months(rows: list[dict[str, Any]], asset: dict[str, Any], now: dat
         if asset['id'] == 'SH000001' and point['source'] in {'tencent', 'sina'} and point['period'] < '1993-01':
             continue
         year, month = map(int, point['period'].split('-'))
-        expected = date(year, month, calendar.monthrange(year, month)[1])
-        if month == 12:
-            expected = date.fromisoformat(expected_year_end(year, asset['id']))
-        elif asset['id'] != 'BTC':
-            while expected.weekday() >= 5:
-                expected -= timedelta(days=1)
+        expected = expected_month_end(year, month, asset['id'])
         if point.get('monthComplete') or point['date'] == point['period'] or point['date'] >= expected.isoformat():
             result.append({**point, 'monthComplete': True})
     return result
@@ -221,18 +216,36 @@ def stored_daily_points(asset: dict[str, Any], now: datetime) -> list[dict[str, 
     return daily_month_ends(rows, asset, now)
 
 
-def expected_year_end(year: int, asset_id: str = "") -> str:
+def expected_month_end(year: int, month: int, asset_id: str) -> date:
+    last = date(year, month, calendar.monthrange(year, month)[1])
+    if asset_id == 'BTC':
+        return last
+    market = {'KOSPI': 'kr', 'N225': 'jp', 'TWSE': 'tw', 'HSI': 'hk', 'HSTECH': 'hk'}.get(asset_id)
+    if asset_id.startswith(('SH', 'SZ')):
+        market = 'cn'
+    elif asset_id in {'IXIC', 'NDX', 'INX', 'DJI', 'RUT', 'SOX', 'OEX'}:
+        market = 'us'
+    entry = load_holiday_years().get(str(year), {}).get(market)
+    if entry:
+        holidays = entry.get('holidays', [])
+        while last.weekday() >= 5 or last.isoformat() in holidays:
+            last -= timedelta(days=1)
+        return last
     # Conservative fallback for old years outside the maintained calendar. Full
     # provider month-end labels remain valid without fabricating a trading day.
-    last = date(year, 12, 30 if asset_id == "N225" else 31)
-    if asset_id != "BTC":
+    if month == 12 and asset_id == 'N225':
+        last -= timedelta(days=1)
+    while last.weekday() >= 5:
+        last -= timedelta(days=1)
+    if month == 12 and asset_id == 'KOSPI':
+        last -= timedelta(days=1)
         while last.weekday() >= 5:
             last -= timedelta(days=1)
-        if asset_id == "KOSPI":
-            last -= timedelta(days=1)
-            while last.weekday() >= 5:
-                last -= timedelta(days=1)
-    return last.isoformat()
+    return last
+
+
+def expected_year_end(year: int, asset_id: str = "") -> str:
+    return expected_month_end(year, 12, asset_id).isoformat()
 
 
 def annual_returns(points: list[dict[str, Any]], year: int, *, unfinished_year: int | None = None,

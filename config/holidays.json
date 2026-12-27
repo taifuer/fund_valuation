@@ -3,9 +3,7 @@
   "years": {
     "2027": {
       "cn": {
-        "coverage": "partial",
-        "sourceUrl": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
-        "holidaySource": "State Council holiday schedule; exchange calendar unverified",
+        "sourceUrl": "https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml",
         "holidays": [
           "2027-01-01", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
           "2027-04-05", "2027-05-03", "2027-05-04", "2027-05-05", "2027-06-09", "2027-09-15",
@@ -23,7 +21,19 @@
           "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16",
           "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31"
         ],
+        "sessionSourceUrl": "https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm",
+        "specialSessions": {"2027-01-04": [["10:00", "15:30"]]},
         "halfDays": {}
+      },
+      "us_futures": {
+        "coverage": "partial",
+        "sourceUrl": "https://www.cmegroup.com/trading-hours",
+        "holidays": ["2027-01-01"]
+      },
+      "hk_futures": {
+        "coverage": "partial",
+        "sourceUrl": "https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/HKFE/2026/MO_DT_247_26_c.pdf",
+        "halfDays": {"2027-02-05": [["09:15", "12:30"]]}
       },
       "hk": {
         "sourceUrl": "https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2026/cc_SEHK_CT_077_2026.pdf",
@@ -47,6 +57,21 @@
       }
     },
     "2026": {
+      "us_futures": {
+        "coverage": "partial",
+        "sourceUrl": "https://www.cmegroup.com/trading-hours",
+        "sessionSourceUrl": "https://lpfutures.com/christmas-new-year-2026-futures-trading-hours/",
+        "holidays": ["2026-12-25"],
+        "closeWithoutReopenCT": {
+          "2026-12-24": {"equity": "12:15", "commodity": "12:45"},
+          "2026-12-31": {"equity": "16:00", "commodity": "16:00"}
+        }
+      },
+      "hk_futures": {
+        "coverage": "partial",
+        "sourceUrl": "https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/HKFE/2026/MO_DT_247_26_c.pdf",
+        "halfDays": {"2026-12-24": [["09:15", "12:30"]], "2026-12-31": [["09:15", "12:30"]]}
+      },
       "cn": {
         "sourceUrl": "https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20251222_10802510.shtml",
         "holidays": [

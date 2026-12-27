@@ -18,6 +18,11 @@ export default defineCompany({
   },
   "employeeScope": "财年末员工",
   "reportReferences": [{
+    "period": "FY2027 Q3",
+    "publishedAt": "2026-12-09",
+    "sourceLabel": "NVIDIA FY2027 Q3 · SEC 10-Q",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm"
+  }, {
     "period": "FY2027 Q2",
     "publishedAt": "2026-08-26",
     "sourceLabel": "NVIDIA FY2027 Q2 · 已复核 SEC 10-Q",

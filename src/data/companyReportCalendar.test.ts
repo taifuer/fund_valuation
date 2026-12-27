@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { companyFundamentalsDataset } from './companyFundamentals';
 import { companyReportEvents } from './companyReportCalendar';
+import { resolveCompanyReportReference } from './companyReportSources';
 
 describe('company report calendar', () => {
   it('references known companies and official HTTPS sources', () => {
@@ -22,17 +23,21 @@ describe('company report calendar', () => {
     });
   });
 
-  it('keeps future events limited to explicitly confirmed announcements', () => {
-    const scheduled = companyReportEvents.filter((event) => event.status === 'scheduled');
-    for (const [id, period, date, host] of [
-      ['oracle', 'FY2027 Q2', '2026-12-14', 'investor.oracle.com'],
-      ['micron', 'FY2027 Q1', '2026-12-17', 'investors.micron.com'],
+  it('keeps the announcement date in the calendar and the subsequent filing as evidence', () => {
+    for (const [id, period, date, filedAt] of [
+      ['oracle', 'FY2027 Q2', '2026-12-14', '2026-12-15'],
+      ['micron', 'FY2027 Q1', '2026-12-17', '2026-12-18'],
+      ['alphabet', 'FY2026 Q3', '2026-10-28', '2026-10-29'],
+      ['amazon', 'FY2026 Q3', '2026-10-29', '2026-10-30'],
+      ['nvidia', 'FY2027 Q3', '2026-11-17', '2026-12-09'],
     ]) {
-      const event = scheduled.find(item => item.companyId === id && item.period === period)!;
-      expect(event.publishedAt).toBe(date);
-      expect(new URL(event.sourceUrl).hostname).toBe(host);
+      const events = companyReportEvents.filter(item => item.companyId === id && item.period === period);
+      expect(events).toMatchObject([{ publishedAt: date, status: 'reported' }]);
       const company = companyFundamentalsDataset.companies.find(item => item.id === id)!;
-      expect(company.quarterly.some(point => point.period === period)).toBe(false);
+      const point = company.quarterly.find(point => point.period === period)!;
+      expect(resolveCompanyReportReference(company, point)).toMatchObject({
+        publishedAt: filedAt, exact: true, sourceLabel: expect.stringContaining('10-Q'),
+      });
     }
   });
 

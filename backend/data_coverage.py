@@ -81,7 +81,7 @@ def historical_data_coverage(*, years: int = 3, as_of: date | None = None) -> di
             "SELECT source, symbol, MIN(date), MAX(date), COUNT(*) FROM market_history GROUP BY source, symbol"
         ).fetchall()
         archive_rows = conn.execute(
-            'SELECT source,symbol,status,oldest_date,checked_at,error FROM market_history_backfill'
+            'SELECT source,symbol,status,oldest_date,checked_at,next_check_at,error FROM market_history_backfill'
         ).fetchall()
 
     nav_by_code = {
@@ -114,8 +114,8 @@ def historical_data_coverage(*, years: int = 3, as_of: date | None = None) -> di
         })
 
     archives = {f'{source}:{symbol}': {'status': status, 'oldestDate': oldest,
-                'checkedAt': checked, 'error': error}
-                for source, symbol, status, oldest, checked, error in archive_rows}
+                'checkedAt': checked, 'nextCheckAt': due, 'error': error}
+                for source, symbol, status, oldest, checked, due, error in archive_rows}
     sync_states = read_sync_states()
     names = {}
     for entries in load_universe().values():
@@ -146,6 +146,8 @@ def historical_data_coverage(*, years: int = 3, as_of: date | None = None) -> di
         "marketsWithoutHistory": sum(1 for item in markets if int(item["count"]) == 0),
         "marketsStale": sum(1 for item in markets if item['stale']),
         "marketRefreshErrors": sum(1 for item in markets if (item['refresh'] or {}).get('status') == 'error'),
+        "archiveReviews": sum(1 for item in markets if (item['archive'] or {}).get('status') == 'review'),
+        "archiveErrors": sum(1 for item in markets if (item['archive'] or {}).get('status') == 'error'),
         "fxCurrenciesMissing": sum(1 for currency in ECB_CURRENCIES if currency not in fx),
     }
     return {
